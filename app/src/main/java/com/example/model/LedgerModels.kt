@@ -485,11 +485,12 @@ data class AiConfig(
     val topP: Float = 0.9f,
     val topK: Int = 40,
     val maxTokens: Int = 384,
-    val contextSize: Int = 1024,
+    val contextSize: Int = 2048,
     val threads: Int = 4,
     val repeatPenalty: Float = 1.1f,
     val seed: Int = -1,
-    val localAutoUnloadSeconds: Int = 45
+    val localAutoUnloadSeconds: Int = 45,
+    val localMemoryLimitMb: Int = 512
 )
 
 data class AiChatMessage(

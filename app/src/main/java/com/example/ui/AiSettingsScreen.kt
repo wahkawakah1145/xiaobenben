@@ -75,6 +75,7 @@ import com.example.data.LocalModelCatalog
 import com.example.model.AiConfig
 import com.example.model.AiProviderMode
 import com.example.model.CategoryCatalog
+import com.example.model.ChannelCatalog
 import com.example.model.FeatureTipsCatalog
 import com.example.ui.components.FeatureTipBanner
 import com.example.ui.theme.ExpenseCoral
@@ -102,8 +103,21 @@ fun AiSettingsScreen(
     val aiManager = remember { AiUnderstandingManager() }
     val allRules = (rulesState as? UiState.Success)?.data ?: emptyList()
     val activeCategories = remember(settings) { CategoryCatalog.allActiveCategories(settings) }
-    val defaultSystemPrompt = remember(activeCategories) {
-        AiUnderstandingManager.buildDefaultSystemPrompt(activeCategories)
+    val activeChannels = remember(settings) { ChannelCatalog.activeChannels(settings) }
+    val defaultSystemPrompt = remember(
+        activeCategories,
+        activeChannels,
+        settings.billFieldsConfig,
+        settings.categoryParentMap,
+        settings.channelParentMap
+    ) {
+        AiUnderstandingManager.buildDefaultSystemPrompt(
+            categories = activeCategories,
+            channels = activeChannels,
+            billFieldsConfig = settings.billFieldsConfig,
+            categoryParentMap = settings.categoryParentMap,
+            channelParentMap = settings.channelParentMap
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -126,7 +140,14 @@ fun AiSettingsScreen(
     var apiModelInput by remember(aiConfig.apiModelName) { mutableStateOf(aiConfig.apiModelName) }
     var fallbackOnly by remember(aiConfig.useAiAsFallbackOnly) { mutableStateOf(aiConfig.useAiAsFallbackOnly) }
     val sanitizedStoredPrompt = remember(aiConfig.customSystemPrompt, defaultSystemPrompt) {
-        val cleaned = AiUnderstandingManager.sanitizeStoredCustomPrompt(aiConfig.customSystemPrompt)
+        val cleaned = AiUnderstandingManager.sanitizeStoredCustomPrompt(
+            raw = aiConfig.customSystemPrompt,
+            activeCategories = activeCategories,
+            activeChannels = activeChannels,
+            billFieldsConfig = settings.billFieldsConfig,
+            categoryParentMap = settings.categoryParentMap,
+            channelParentMap = settings.channelParentMap
+        )
         if (cleaned == defaultSystemPrompt) "" else cleaned
     }
     var promptEditorInput by remember(sanitizedStoredPrompt, defaultSystemPrompt) {
@@ -140,7 +161,14 @@ fun AiSettingsScreen(
     var showApiKey by remember { mutableStateOf(false) }
 
     fun normalizedCustomPromptValue(raw: String): String {
-        val cleaned = AiUnderstandingManager.sanitizeStoredCustomPrompt(raw)
+        val cleaned = AiUnderstandingManager.sanitizeStoredCustomPrompt(
+            raw = raw,
+            activeCategories = activeCategories,
+            activeChannels = activeChannels,
+            billFieldsConfig = settings.billFieldsConfig,
+            categoryParentMap = settings.categoryParentMap,
+            channelParentMap = settings.channelParentMap
+        )
         return if (cleaned == defaultSystemPrompt) "" else cleaned
     }
 
@@ -951,10 +979,11 @@ fun AiSettingsScreen(
                     -1 -> "内存紧张时释放"
                     else -> "${aiConfig.localAutoUnloadSeconds}s 空闲卸载"
                 }
+                val memCapDesc = if (aiConfig.localMemoryLimitMb <= 0) "内存自动" else "内存上限 ${aiConfig.localMemoryLimitMb}MB"
                 val tuningSummary = buildString {
-                    append(String.format(Locale.US, "Temp %.2f · Top-P %.2f · 上下文 %d", aiConfig.temperature, aiConfig.topP, aiConfig.contextSize))
+                    append(String.format(Locale.US, "Temp %.2f · 上下文 %d", aiConfig.temperature, aiConfig.contextSize))
                     if (selectedMode == AiProviderMode.LOCAL_SMALL_MODEL) {
-                        append(" · $unloadDesc")
+                        append(" · $memCapDesc · $unloadDesc")
                     }
                 }
                 Card(

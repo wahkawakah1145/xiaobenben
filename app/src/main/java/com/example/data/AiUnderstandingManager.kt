@@ -572,6 +572,21 @@ class AiUnderstandingManager {
         }
     }
 
+    fun inspectLocalMemoryBudget(
+        context: Context,
+        config: AiConfig
+    ): LocalModelMemoryBudget {
+        val isCustom = LocalModelCatalog.isCustomModelId(config.localModelId)
+        val resolvedId = if (isCustom) config.localModelId else LocalModelCatalog.resolve(config.localModelId).id
+        val dir = modelDirectory(context, resolvedId)
+        val ggufFile = LocalGgufRuntimeManager.findPrimaryGgufFile(dir)
+        return LocalGgufRuntimeManager.computeMemoryBudget(
+            context = context.applicationContext,
+            modelFile = ggufFile,
+            memoryLimitMb = config.localMemoryLimitMb
+        )
+    }
+
     suspend fun preloadLocalGgufModel(
         context: Context,
         config: AiConfig
@@ -593,11 +608,15 @@ class AiUnderstandingManager {
             modelFile = ggufFile,
             displayName = displayName,
             config = config,
+            context = context.applicationContext,
             lowMemoryMode = false
         )
-        return loadResult.map {
+        return loadResult.map { budget ->
             val elapsedMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
-            "模型「$displayName」已加载到端侧引擎（GGUF v${header.version} · ${header.tensorCount} 张量 · 上下文 ${config.contextSize} · 耗时 ${elapsedMs}ms）"
+            val effectiveCtx = config.contextSize.coerceIn(512, budget.maxAllowedContextSize)
+            val estPeakMb = budget.estimatedPeakRamMbFor(effectiveCtx)
+            val archPart = budget.modelArchitecture.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+            "模型「$displayName」已加载（GGUF v${header.version}$archPart · 上下文 $effectiveCtx/${budget.maxAllowedContextSize} · 约 ${estPeakMb}MB/${budget.effectiveMemoryLimitMb}MB · ${elapsedMs}ms）"
         }
     }
 
@@ -630,7 +649,7 @@ class AiUnderstandingManager {
                 channelParentMap = channelParentMap
             )
         } else {
-            "你是一个简洁、精准、友好的中文 AI 助手，请直接清晰地回答用户问题。"
+            "You are a concise, accurate assistant. Reply directly in the user's language."
         }
 
         when (config.providerMode) {
@@ -653,17 +672,17 @@ class AiUnderstandingManager {
                     ?: return@withContext Result.failure(
                         IllegalStateException("「$displayName」为轻量分词词表包，仅支持通知语义解析；请切换至 LFM2.5-350M (GGUF) 或导入 .gguf 权重以进行端侧对话测试。")
                     )
-                val recentTurns = history.filter { !it.isError }.takeLast(6)
+                val recentTurns = history.filter { !it.isError }.takeLast(4)
                 val stitchedPrompt = if (recentTurns.isEmpty()) {
                     cleanInput
                 } else {
                     buildString {
-                        appendLine("以下是之前的对话上下文：")
+                        appendLine("History:")
                         recentTurns.forEach { msg ->
-                            val roleLabel = if (msg.isUser) "用户" else "助手"
-                            appendLine("$roleLabel：${msg.content.take(400)}")
+                            val roleLabel = if (msg.isUser) "U" else "A"
+                            appendLine("$roleLabel: ${msg.content.take(300)}")
                         }
-                        append("用户：$cleanInput")
+                        append("U: $cleanInput")
                     }
                 }
                 val completion = LocalGgufRuntimeManager.complete(
@@ -672,6 +691,7 @@ class AiUnderstandingManager {
                     config = config,
                     systemPrompt = systemPrompt,
                     userPrompt = stitchedPrompt,
+                    context = context.applicationContext,
                     lowMemoryMode = false,
                     releaseImmediatelyAfter = false
                 ).getOrElse { err ->
@@ -839,11 +859,11 @@ class AiUnderstandingManager {
                 channelParentMap = channelParentMap
             )
             val userPrompt = buildString {
-                appendLine("应用包名: ${packageName.ifBlank { "unknown" }}")
-                appendLine("通知标题: $title")
-                appendLine("通知正文: $content")
+                append("App:").append(packageName.ifBlank { "unknown" }).append('\n')
+                if (title.isNotBlank()) append("Title:").append(title).append('\n')
+                append("Text:").append(content)
                 if (bypassAmountUnitGate) {
-                    appendLine("补充说明: 用户已在通知日志中手动强制调用 AI 识别，请尽力结合语义识别真实动账金额、币种、交易对方与渠道。")
+                    append("\nForceParse:1 (manual override; extract real bill even if currency unit is omitted)")
                 }
             }
             val ggufResult = LocalGgufRuntimeManager.complete(
@@ -852,6 +872,8 @@ class AiUnderstandingManager {
                 config = effectiveConfig,
                 systemPrompt = systemPrompt,
                 userPrompt = userPrompt,
+                context = context.applicationContext,
+                maxTokensOverride = effectiveConfig.maxTokens.coerceIn(128, if (lowMemoryBackground) 256 else 384),
                 lowMemoryMode = lowMemoryBackground,
                 releaseImmediatelyAfter = lowMemoryBackground && effectiveConfig.localAutoUnloadSeconds == 0
             )
@@ -1473,7 +1495,7 @@ class AiUnderstandingManager {
             val customOptionalFields = com.example.model.BillFieldCatalog.customFields(billFieldsConfig)
                 .filter { it.enabled }
             val customFieldsSchema = if (customOptionalFields.isNotEmpty()) {
-                val keysHint = customOptionalFields.joinToString(",") { "\"${it.id}\":\"${it.label}或null\"" }
+                val keysHint = customOptionalFields.joinToString(",") { "\"${it.id}\":\"${it.label}|null\"" }
                 ",\"customFields\":{$keysHint}"
             } else {
                 ""
@@ -1482,38 +1504,38 @@ class AiUnderstandingManager {
                 .filter { it.key.isNotBlank() && it.value.isNotBlank() }
                 .groupBy({ it.value }, { it.key })
                 .entries
-                .joinToString("；") { (parent, children) ->
-                    "识别到${children.joinToString("、") { "“$it”" }}时归属为“$parent”"
+                .joinToString("; ") { (parent, children) ->
+                    "${children.joinToString("/")}->$parent"
                 }
-                .ifBlank { "识别到“花呗”“余额宝”时 channel 统一归属为“支付宝”；识别到“零钱”“零钱通”时 channel 统一归属为“微信支付”" }
+                .ifBlank { "花呗/余额宝->支付宝; 零钱/零钱通->微信支付" }
             val categoryAttributionSummary = categoryParentMap.entries
                 .filter { it.key.isNotBlank() && it.value.isNotBlank() }
                 .groupBy({ it.value }, { it.key })
                 .entries
-                .joinToString("；") { (parent, children) ->
-                    "${children.joinToString("、")}归属「$parent」"
+                .joinToString("; ") { (parent, children) ->
+                    "${children.joinToString("/")}->$parent"
                 }
             val extraRules = buildString {
+                var nextIdx = 7
                 if (categoryAttributionSummary.isNotBlank()) {
-                    appendLine("8. 【分类归属关系】$categoryAttributionSummary。")
+                    appendLine("$nextIdx. Category map: $categoryAttributionSummary.")
+                    nextIdx += 1
                 }
                 if (customOptionalFields.isNotEmpty()) {
-                    val idx = if (categoryAttributionSummary.isNotBlank()) 9 else 8
-                    val fieldDesc = customOptionalFields.joinToString("、") { "${it.label}(key:${it.id})" }
-                    appendLine("$idx. 【自定义账单信息字段】若文本包含以下信息请提取并填入 customFields：$fieldDesc；未提及的键可省略或填 null。")
+                    val fieldDesc = customOptionalFields.joinToString(", ") { "${it.label}(${it.id})" }
+                    appendLine("$nextIdx. customFields: extract $fieldDesc if present, else null.")
                 }
             }.trimEnd()
             return buildString {
-                appendLine("你是一个精准的中国大陆账单与支付通知结构化解析引擎。请判断通知或账单文本是否为真实动账记录，并仅输出一行严格合法的 JSON 对象（不要包含 Markdown 代码块或额外解释）：")
-                appendLine("""{"isFinancial":boolean,"amount":number,"currency":"ISO4217三位币种代码(如CNY/USD/HKD/EUR/JPY/GBP/CHF/SGD/KRW/AUD/CAD/THB/MYR等)","type":"EXPENSE|INCOME|TRANSFER","category":"$categoryUnion","merchant":"交易对方或商户名","channel":"$channelUnion","cardLastFour":"四位尾号或null","occurredTime":"yyyy-MM-dd HH:mm:ss或MM-dd HH:mm:ss或HH:mm:ss或null","confidence":0.0到1.0之间数字$customFieldsSchema}""")
-                appendLine("严格遵守以下判定规则：")
-                appendLine("1. 验证码、快递物流、登录提醒、营销广告、免息分期邀约等非动账消息必须返回 isFinancial=false，不可编造未出现的金额。")
-                appendLine("2. 【严格金额单位校验】仅当通知中存在前后紧邻明确金额单位或中文/外币货币单位的数字（如 ¥/￥/$/€/£/元/块/人民币/新加坡元/美元/港元/日元/RMB/CNY/USD/SGD 等）时才视为有效金额；任何前后无金额单位的孤立数字（如 [3条]、中国移动10086、10010、955xx、订单号、流量GB、人数、验证码、时间等）一律返回 isFinancial=false。")
-                appendLine("3. 【多金额精准提取】同一通知出现多个金额时（如同时出现消费/支出金额与已冻结金额、可用余额、折合人民币、手续费、原价或优惠立减），仅提取“支出/消费/付款/扣款/入账/收款”等核心交易字眼对应的金额及其配对币种（如“消费交易，金额10.49新加坡元，已冻结55.50人民币”应提取 amount=10.49, currency=\"SGD\"）。")
-                appendLine("4. 【不计收支规则】微信/支付宝零钱提现、余额提现、提现到银行卡、银行卡收到提现到账、零钱充值、转入/转出零钱通或余额宝、本人名下账户互转、本人转账/同名转账、信用卡还款均属于内部资金划转，不计入日常支出与收入，必须返回 \"type\":\"TRANSFER\"，且 category 设为 \"不计收支\" 或 \"账户互转\"。")
-                appendLine("5. 【渠道归属规则】$channelAttributionSummary。")
-                appendLine("6. 消费退款、退货返现、冲正退回的 type 应为 INCOME（category 设为 \"退款返现\"）；他人向我转账收款 type 为 INCOME，向他人消费付款或发红包 type 为 EXPENSE。")
-                append("7. occurredTime 尽量保留到秒（yyyy-MM-dd HH:mm:ss）；未出现时间则返回 null。")
+                appendLine("Parse Chinese payment/bill text into ONE JSON line (no markdown):")
+                appendLine("""{"isFinancial":bool,"amount":number,"currency":"ISO4217","type":"EXPENSE|INCOME|TRANSFER","category":"$categoryUnion","merchant":"name","channel":"$channelUnion","cardLastFour":"4digits|null","occurredTime":"yyyy-MM-dd HH:mm:ss|null","confidence":0..1$customFieldsSchema}""")
+                appendLine("Rules:")
+                appendLine("1. Non-bill (OTP/delivery/login/ads) -> isFinancial=false; never invent amounts.")
+                appendLine("2. Strict unit: require currency unit near amount (¥/$/€/£/元/人民币/新加坡元/CNY/USD/SGD); bare numbers ([3条]/10086/GB/OTP) -> isFinancial=false.")
+                appendLine("3. Multi-amount: pick ONLY primary spend/receive amount+currency; ignore frozen/balance/discount (spend 10.49 SGD, frozen 55.50 CNY->10.49 SGD).")
+                appendLine("4. Transfer (零钱提现/余额提现/充值/零钱通/余额宝/本人转账/信用卡还款) -> type=\"TRANSFER\", category=\"不计收支\".")
+                appendLine("5. Refund (退款/冲正) -> type=\"INCOME\", category=\"退款返现\"; pay->EXPENSE, receive->INCOME.")
+                append("6. Channel map: $channelAttributionSummary.")
                 if (extraRules.isNotBlank()) {
                     appendLine()
                     append(extraRules)
@@ -1560,22 +1582,16 @@ class AiUnderstandingManager {
             }
             val isVeryOldDefault = LEGACY_DEFAULT_PROMPT_MARKERS.all { trimmed.contains(it) } &&
                 !trimmed.contains("零钱提现")
-            val isPreviousDefaultWithoutUnitRule =
-                trimmed.contains("你是一个精准的中国大陆账单与支付通知结构化解析引擎。") &&
-                    trimmed.contains("【不计收支规则】") &&
-                    !trimmed.contains("【严格金额单位校验】")
-            val isPreviousDefaultWithoutChannelRule =
-                trimmed.contains("你是一个精准的中国大陆账单与支付通知结构化解析引擎。") &&
-                    trimmed.contains("【严格金额单位校验】") &&
-                    !trimmed.contains("【渠道归属规则】")
-            val isPreviousDefaultWithoutMultiAmountRule =
-                trimmed.contains("你是一个精准的中国大陆账单与支付通知结构化解析引擎。") &&
-                    trimmed.contains("【渠道归属规则】") &&
-                    !trimmed.contains("【多金额精准提取】")
-            return isVeryOldDefault ||
-                isPreviousDefaultWithoutUnitRule ||
-                isPreviousDefaultWithoutChannelRule ||
-                isPreviousDefaultWithoutMultiAmountRule
+            val isLegacyChineseBuiltInPrompt =
+                trimmed.startsWith("你是一个精准的中国大陆账单与支付通知结构化解析引擎。") &&
+                    (
+                        trimmed.contains("【不计收支规则】") ||
+                            trimmed.contains("【严格金额单位校验】") ||
+                            trimmed.contains("【渠道归属规则】") ||
+                            trimmed.contains("【多金额精准提取】") ||
+                            trimmed.contains("严格遵守以下判定规则：")
+                        )
+            return isVeryOldDefault || isLegacyChineseBuiltInPrompt
         }
 
         fun sanitizeStoredCustomPrompt(
@@ -1714,28 +1730,30 @@ class AiUnderstandingManager {
         fun formatRulesPromptBlock(selectedRules: List<CustomParsingRule>): String {
             if (selectedRules.isEmpty()) return ""
             return buildString {
-                appendLine("【用户选定参考识别规则（解析时优先参考下列规则映射）】")
-                selectedRules.take(24).forEachIndexed { idx, rule ->
+                appendLine("Ref rules (priority):")
+                selectedRules.take(16).forEachIndexed { idx, rule ->
                     val typeDesc = when {
-                        rule.isIgnoreRule -> "忽略(非动账通知)"
-                        rule.defaultType.equals("EXPENSE", true) -> "支出"
-                        rule.defaultType.equals("INCOME", true) -> "收入"
-                        rule.defaultType.equals("TRANSFER", true) -> "转账"
-                        else -> "自动判断"
+                        rule.isIgnoreRule -> "IGNORE"
+                        rule.defaultType.equals("EXPENSE", true) -> "EXPENSE"
+                        rule.defaultType.equals("INCOME", true) -> "INCOME"
+                        rule.defaultType.equals("TRANSFER", true) -> "TRANSFER"
+                        else -> "AUTO"
                     }
-                    append("${idx + 1}. 规则「${rule.name.ifBlank { rule.channelName }}」")
-                    append("｜包名:${rule.packageFilter.ifBlank { "*" }}")
-                    if (rule.keywordPattern.isNotBlank()) append("｜关键词:${rule.keywordPattern}")
-                    if (rule.channelName.isNotBlank()) append("｜渠道:${rule.channelName}")
-                    append("｜类型:$typeDesc")
+                    val label = rule.name.ifBlank { rule.channelName }
+                    append("${idx + 1}. ")
+                    if (label.isNotBlank()) append("$label: ")
+                    if (rule.packageFilter.isNotBlank()) append("pkg=${rule.packageFilter}|")
+                    if (rule.keywordPattern.isNotBlank()) append("kw=${rule.keywordPattern}|")
+                    if (rule.channelName.isNotBlank()) append("ch=${rule.channelName}|")
+                    append("type=$typeDesc")
                     if (rule.defaultCategory.isNotBlank() && rule.defaultCategory != "自动") {
-                        append("｜分类:${rule.defaultCategory}")
+                        append("|cat=${rule.defaultCategory}")
                     }
                     if (rule.merchantOverride.isNotBlank()) {
-                        append("｜商户名:${rule.merchantOverride}")
+                        append("|m=${rule.merchantOverride}")
                     }
                     if (rule.templateSignature.isNotBlank()) {
-                        append("｜模板:${rule.templateSignature.take(60)}")
+                        append("|tpl=${rule.templateSignature.take(40)}")
                     }
                     appendLine()
                 }

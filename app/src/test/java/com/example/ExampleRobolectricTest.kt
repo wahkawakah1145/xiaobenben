@@ -1465,7 +1465,7 @@ class ExampleRobolectricTest {
 
     // Default system prompt enforces strict amount-unit validation
     val latestPrompt = com.example.data.AiUnderstandingManager.DEFAULT_SYSTEM_PROMPT
-    org.junit.Assert.assertTrue(latestPrompt.contains("严格金额单位校验"))
+    org.junit.Assert.assertTrue(latestPrompt.contains("Strict unit"))
     org.junit.Assert.assertTrue(latestPrompt.contains("10086"))
 
     // Local & online AI understanding short-circuit immediately on unitless notifications
@@ -3376,6 +3376,165 @@ class ExampleRobolectricTest {
     )
     val txs = repo.getAllTransactionsOnce()
     org.junit.Assert.assertTrue(txs.any { it.amountCents == 4250L && it.channel.contains("招商") })
+  }
+
+  @Test
+  fun `gguf v3 kv metadata parsing and dynamic memory budget calculate max selectable context`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val tempGguf = java.io.File(context.cacheDir, "test_lfm25_kv_${System.nanoTime()}.gguf")
+    try {
+      // Build a real GGUF v3 binary with 5 KV metadata entries
+      val out = java.io.ByteArrayOutputStream()
+      fun writeIntLe(v: Int) {
+        val b = java.nio.ByteBuffer.allocate(4).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(v).array()
+        out.write(b)
+      }
+      fun writeLongLe(v: Long) {
+        val b = java.nio.ByteBuffer.allocate(8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(v).array()
+        out.write(b)
+      }
+      fun writeGgufStr(s: String) {
+        val bytes = s.toByteArray(Charsets.UTF_8)
+        writeLongLe(bytes.size.toLong())
+        out.write(bytes)
+      }
+      fun writeKvString(k: String, v: String) {
+        writeGgufStr(k)
+        writeIntLe(8) // GGUF_TYPE_STRING
+        writeGgufStr(v)
+      }
+      fun writeKvUInt32(k: String, v: Int) {
+        writeGgufStr(k)
+        writeIntLe(4) // GGUF_TYPE_UINT32
+        writeIntLe(v)
+      }
+
+      out.write("GGUF".toByteArray(Charsets.US_ASCII))
+      writeIntLe(3) // version 3
+      writeLongLe(142L) // tensor count
+      writeLongLe(5L) // kv count
+      writeKvString("general.architecture", "lfm2")
+      writeKvUInt32("lfm2.context_length", 8192)
+      writeKvUInt32("lfm2.block_count", 16)
+      writeKvUInt32("lfm2.attention.head_count_kv", 8)
+      writeKvUInt32("lfm2.embedding_length", 1024)
+      tempGguf.writeBytes(out.toByteArray())
+
+      val header = com.example.data.LocalGgufRuntimeManager.inspectGgufFile(tempGguf)
+      org.junit.Assert.assertTrue("Expected valid GGUF header, got: ${header.errorMessage}", header.valid)
+      assertEquals(3, header.version)
+      assertEquals("lfm2", header.architecture)
+      assertEquals(8192, header.trainContextLength)
+      assertEquals(16, header.blockCount)
+      assertEquals(8, header.headCountKv)
+      assertEquals(1024, header.embeddingLength)
+
+      val simulated240MbHeader = header.copy(fileSizeBytes = 240L * 1024L * 1024L)
+      val lowCapBudget = com.example.data.LocalGgufRuntimeManager.computeMemoryBudget(
+        context = context,
+        modelFile = tempGguf,
+        memoryLimitMb = 256,
+        precomputedHeader = simulated240MbHeader
+      )
+      org.junit.Assert.assertFalse("256MB cap should reject loading a 240MB model", lowCapBudget.canLoadModel)
+
+      val midCapBudget = com.example.data.LocalGgufRuntimeManager.computeMemoryBudget(
+        context = context,
+        modelFile = tempGguf,
+        memoryLimitMb = 512,
+        precomputedHeader = simulated240MbHeader
+      )
+      org.junit.Assert.assertTrue(midCapBudget.canLoadModel)
+      org.junit.Assert.assertTrue(midCapBudget.maxAllowedContextSize in 1024..8192)
+
+      val highCapBudget = com.example.data.LocalGgufRuntimeManager.computeMemoryBudget(
+        context = context,
+        modelFile = tempGguf,
+        memoryLimitMb = 1024,
+        precomputedHeader = simulated240MbHeader
+      )
+      org.junit.Assert.assertTrue(highCapBudget.canLoadModel)
+      org.junit.Assert.assertTrue(
+        "Higher RAM budget should allow equal or larger context (${highCapBudget.maxAllowedContextSize} vs ${midCapBudget.maxAllowedContextSize})",
+        highCapBudget.maxAllowedContextSize >= midCapBudget.maxAllowedContextSize
+      )
+      org.junit.Assert.assertTrue(highCapBudget.selectableContextOptions.all { it <= highCapBudget.maxAllowedContextSize })
+    } finally {
+      tempGguf.delete()
+    }
+  }
+
+  @Test
+  fun `prompt token budget guard prevents llama cpp context overflow on tiny windows`() {
+    val oversizedSystem = "Rule ".repeat(1500)
+    val oversizedUser = "【招商银行】消费人民币 88.50 元 ".repeat(300)
+
+    val fittedTiny = com.example.data.LocalGgufRuntimeManager.fitPromptToContextBudget(
+      systemPrompt = oversizedSystem,
+      userPrompt = oversizedUser,
+      requestedContextSize = 512,
+      maxAllowedContextSize = 512,
+      requestedMaxTokens = 384,
+      lowMemoryMode = false
+    )
+    org.junit.Assert.assertTrue("Expected trimming when prompt vastly exceeds 512 context", fittedTiny.wasTrimmed)
+    assertEquals(512, fittedTiny.effectiveContextSize)
+    org.junit.Assert.assertTrue(
+      "Prompt tokens (${fittedTiny.estimatedPromptTokens}) + maxTokens (${fittedTiny.effectiveMaxTokens}) must stay within n_ctx (${fittedTiny.effectiveContextSize})",
+      fittedTiny.estimatedPromptTokens + fittedTiny.effectiveMaxTokens <= fittedTiny.effectiveContextSize
+    )
+
+    val normalFitted = com.example.data.LocalGgufRuntimeManager.fitPromptToContextBudget(
+      systemPrompt = com.example.data.AiUnderstandingManager.DEFAULT_SYSTEM_PROMPT,
+      userPrompt = "App:cmb.pb\nTitle:招商银行\nText:您尾号8812储蓄卡消费人民币42.50元",
+      requestedContextSize = 2048,
+      maxAllowedContextSize = 4096,
+      requestedMaxTokens = 384,
+      lowMemoryMode = false
+    )
+    org.junit.Assert.assertFalse("Compact default prompt should fit comfortably without trimming", normalFitted.wasTrimmed)
+    org.junit.Assert.assertTrue(normalFitted.estimatedPromptTokens + normalFitted.effectiveMaxTokens <= normalFitted.effectiveContextSize)
+  }
+
+  @Test
+  fun `compact english default system prompt reduces token footprint and migrates old chinese default`() {
+    val prompt = com.example.data.AiUnderstandingManager.DEFAULT_SYSTEM_PROMPT
+    val estTokens = com.example.data.LocalGgufRuntimeManager.estimateTokenCount(prompt)
+    // Conservative estimator applies ~1.25x safety margin + 1.5 tokens/CJK char (categories & channels are Chinese)
+    org.junit.Assert.assertTrue(
+      "Expected ultra-compact English default prompt to stay comfortably within conservative budget (< 650 tokens), got $estTokens",
+      estTokens < 650
+    )
+    val oldV531ChinesePrompt = """
+      你是一个精准的中国大陆账单与支付通知结构化解析引擎。请判断通知或账单文本是否为真实动账记录，并仅输出一行严格合法的 JSON 对象（不要包含 Markdown 代码块或额外解释）：
+      严格遵守以下判定规则：
+      2. 【严格金额单位校验】仅当通知中存在前后紧邻明确金额单位
+      3. 【多金额精准提取】同一通知出现多个金额时
+      4. 【不计收支规则】微信/支付宝零钱提现
+      5. 【渠道归属规则】识别到“花呗”
+    """.trimIndent()
+    assertEquals(
+      "",
+      com.example.data.AiUnderstandingManager.sanitizeStoredCustomPrompt(oldV531ChinesePrompt)
+    )
+  }
+
+  @Test
+  fun `local memory limit mb persists and clamps cleanly in datastore`() = kotlinx.coroutines.runBlocking<Unit> {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = com.example.data.LedgerRepository(context)
+    val original = repo.getAiConfigOnce()
+    try {
+      repo.saveAiConfig(original.copy(localMemoryLimitMb = 1024, contextSize = 4096))
+      val reloaded = repo.getAiConfigOnce()
+      assertEquals(1024, reloaded.localMemoryLimitMb)
+      assertEquals(4096, reloaded.contextSize)
+
+      repo.saveAiConfig(original.copy(localMemoryLimitMb = 0))
+      assertEquals(0, repo.getAiConfigOnce().localMemoryLimitMb)
+    } finally {
+      repo.saveAiConfig(original)
+    }
   }
 }
 

@@ -156,6 +156,7 @@ class SettingsDataStore(private val context: Context) {
         val AI_REPEAT_PENALTY = floatPreferencesKey("ai_repeat_penalty")
         val AI_SEED = intPreferencesKey("ai_seed")
         val AI_LOCAL_AUTO_UNLOAD_SECONDS = intPreferencesKey("ai_local_auto_unload_seconds")
+        val AI_LOCAL_MEMORY_LIMIT_MB = intPreferencesKey("ai_local_memory_limit_mb")
     }
 
     val budgetSettingsFlow: Flow<BudgetSettings> = context.smartLedgerDataStore.data.map { prefs ->
@@ -295,11 +296,14 @@ class SettingsDataStore(private val context: Context) {
             topP = (prefs[Keys.AI_TOP_P] ?: 0.9f).coerceIn(0.1f, 1.0f),
             topK = (prefs[Keys.AI_TOP_K] ?: 40).coerceIn(1, 100),
             maxTokens = (prefs[Keys.AI_MAX_TOKENS] ?: 384).coerceIn(64, 2048),
-            contextSize = (prefs[Keys.AI_CONTEXT_SIZE] ?: 1024).coerceIn(512, 4096),
+            contextSize = (prefs[Keys.AI_CONTEXT_SIZE] ?: 2048).coerceIn(512, 16384),
             threads = (prefs[Keys.AI_THREADS] ?: 4).coerceIn(1, 8),
             repeatPenalty = (prefs[Keys.AI_REPEAT_PENALTY] ?: 1.1f).coerceIn(1.0f, 1.5f),
             seed = prefs[Keys.AI_SEED] ?: -1,
-            localAutoUnloadSeconds = (prefs[Keys.AI_LOCAL_AUTO_UNLOAD_SECONDS] ?: 45).coerceIn(-1, 600)
+            localAutoUnloadSeconds = (prefs[Keys.AI_LOCAL_AUTO_UNLOAD_SECONDS] ?: 45).coerceIn(-1, 600),
+            localMemoryLimitMb = (prefs[Keys.AI_LOCAL_MEMORY_LIMIT_MB] ?: 512).let { raw ->
+                if (raw <= 0) 0 else raw.coerceIn(256, 4096)
+            }
         )
     }
 
@@ -509,11 +513,16 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.AI_TOP_P] = config.topP.coerceIn(0.1f, 1.0f)
             prefs[Keys.AI_TOP_K] = config.topK.coerceIn(1, 100)
             prefs[Keys.AI_MAX_TOKENS] = config.maxTokens.coerceIn(64, 2048)
-            prefs[Keys.AI_CONTEXT_SIZE] = config.contextSize.coerceIn(512, 4096)
+            prefs[Keys.AI_CONTEXT_SIZE] = config.contextSize.coerceIn(512, 16384)
             prefs[Keys.AI_THREADS] = config.threads.coerceIn(1, 8)
             prefs[Keys.AI_REPEAT_PENALTY] = config.repeatPenalty.coerceIn(1.0f, 1.5f)
             prefs[Keys.AI_SEED] = config.seed
             prefs[Keys.AI_LOCAL_AUTO_UNLOAD_SECONDS] = config.localAutoUnloadSeconds.coerceIn(-1, 600)
+            prefs[Keys.AI_LOCAL_MEMORY_LIMIT_MB] = if (config.localMemoryLimitMb <= 0) {
+                0
+            } else {
+                config.localMemoryLimitMb.coerceIn(256, 4096)
+            }
         }
     }
 

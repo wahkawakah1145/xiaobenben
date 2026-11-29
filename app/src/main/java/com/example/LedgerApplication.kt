@@ -39,6 +39,9 @@ class LedgerApplication : Application() {
         NotificationBridge.trimMemoryCaches(keepRecentLogs = keepLogs)
         AiUnderstandingManager.trimMemory(evictConnections = true)
         LocalGgufRuntimeManager.releaseModelIfIdle(force = aggressive)
+        if (aggressive) {
+            LocalGgufRuntimeManager.trimMetadataCache()
+        }
         AppHttpClient.trimIdleResources()
         runCatching {
             trimExecutor.execute {

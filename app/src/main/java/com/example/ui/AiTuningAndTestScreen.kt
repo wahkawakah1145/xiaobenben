@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,6 +99,21 @@ fun AiTuningAndTestScreen(
     var autoUnloadSeconds by remember(aiConfig.localAutoUnloadSeconds) {
         mutableIntStateOf(aiConfig.localAutoUnloadSeconds)
     }
+    var memoryLimitMb by remember(aiConfig.localMemoryLimitMb) {
+        mutableIntStateOf(aiConfig.localMemoryLimitMb)
+    }
+
+    val memoryBudget = remember(aiConfig.localModelId, memoryLimitMb, runtimeStatus.isLoaded) {
+        aiManager.inspectLocalMemoryBudget(
+            context = context,
+            config = aiConfig.copy(localMemoryLimitMb = memoryLimitMb)
+        )
+    }
+    LaunchedEffect(memoryBudget.maxAllowedContextSize) {
+        if (contextSize > memoryBudget.maxAllowedContextSize) {
+            contextSize = memoryBudget.maxAllowedContextSize
+        }
+    }
 
     var activeTestTab by rememberSaveable { mutableIntStateOf(0) }
     var useLedgerPromptInChat by rememberSaveable { mutableStateOf(false) }
@@ -108,10 +125,11 @@ fun AiTuningAndTestScreen(
         topP = (topP * 20f).roundToInt() / 20f,
         topK = topK.coerceIn(1, 100),
         maxTokens = maxTokens.coerceIn(64, 2048),
-        contextSize = contextSize.coerceIn(512, 4096),
+        contextSize = contextSize.coerceIn(512, memoryBudget.maxAllowedContextSize),
         threads = threads.coerceIn(1, 8),
         seed = seedInput.trim().toIntOrNull() ?: -1,
-        localAutoUnloadSeconds = autoUnloadSeconds.coerceIn(-1, 600)
+        localAutoUnloadSeconds = autoUnloadSeconds.coerceIn(-1, 600),
+        localMemoryLimitMb = memoryLimitMb
     )
 
     val currentModelName = remember(aiConfig.providerMode, aiConfig.localModelId, aiConfig.apiModelName) {
@@ -187,11 +205,14 @@ fun AiTuningAndTestScreen(
                             val telemetryText = buildString {
                                 if (runtimeStatus.isLoaded) {
                                     append("上下文 ${runtimeStatus.contextSize} · ${runtimeStatus.threads} 线程")
+                                    if (runtimeStatus.estimatedPeakRamMb > 0) {
+                                        append(" · 约 ${runtimeStatus.estimatedPeakRamMb}/${runtimeStatus.memoryLimitMb}MB")
+                                    }
                                     if (runtimeStatus.lastTokensPerSecond > 0f) {
                                         append(String.format(Locale.US, " · %.1f tok/s", runtimeStatus.lastTokensPerSecond))
                                     }
                                 } else {
-                                    append("端侧 GGUF 采用按需加载策略，空闲或退至后台后自动释放权重，不影响后台监听保活。")
+                                    append("内存上限 ${memoryBudget.effectiveMemoryLimitMb}MB · 动态最大上下文 ${memoryBudget.maxAllowedContextSize} · 空闲自动释放不扰保活")
                                 }
                             }
                             Text(
@@ -307,11 +328,17 @@ fun AiTuningAndTestScreen(
                             Text("大模型推理参数", style = MaterialTheme.typography.titleMedium)
                             TextButton(
                                 onClick = {
+                                    val defaultBudget = aiManager.inspectLocalMemoryBudget(
+                                        context = context,
+                                        config = aiConfig.copy(localMemoryLimitMb = 512)
+                                    )
+                                    val defaultCtx = minOf(2048, defaultBudget.maxAllowedContextSize)
                                     temperature = 0.2f
                                     topP = 0.9f
                                     topK = 40
                                     maxTokens = 384
-                                    contextSize = 1024
+                                    memoryLimitMb = 512
+                                    contextSize = defaultCtx
                                     threads = 4
                                     seedInput = "-1"
                                     autoUnloadSeconds = 45
@@ -321,10 +348,11 @@ fun AiTuningAndTestScreen(
                                             topP = 0.9f,
                                             topK = 40,
                                             maxTokens = 384,
-                                            contextSize = 1024,
+                                            contextSize = defaultCtx,
                                             threads = 4,
                                             seed = -1,
-                                            localAutoUnloadSeconds = 45
+                                            localAutoUnloadSeconds = 45,
+                                            localMemoryLimitMb = 512
                                         )
                                     )
                                     onShowMessage("已恢复默认推理参数")
@@ -438,26 +466,152 @@ fun AiTuningAndTestScreen(
                                 )
                             }
 
-                            // Context Size
+                            // Model Memory Limit & Dynamic Max Context Calculator
+                            val maxSliderMb = ((minOf(maxOf(memoryBudget.deviceTotalRamMb / 2, 1024), 4096) / 64) * 64)
+                                .coerceAtLeast(512)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("可用运行内存上限", style = MaterialTheme.typography.labelLarge)
+                                    Text(
+                                        text = if (memoryLimitMb <= 0) {
+                                            "自动 (${memoryBudget.effectiveMemoryLimitMb} MB)"
+                                        } else {
+                                            "$memoryLimitMb MB"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (!memoryBudget.canLoadModel) ExpenseCoral else MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val presetLimits = buildList {
+                                        add(0 to "自动")
+                                        listOf(384, 512, 768, 1024, 1536, 2048).forEach { mb ->
+                                            if (mb <= maxSliderMb) {
+                                                add(mb to if (mb == 512) "512MB(默认)" else "${mb}MB")
+                                            }
+                                        }
+                                    }
+                                    presetLimits.forEach { (limitVal, label) ->
+                                        FilterChip(
+                                            selected = memoryLimitMb == limitVal,
+                                            onClick = { memoryLimitMb = limitVal },
+                                            label = { Text(label) },
+                                            modifier = Modifier.testTag("ai_mem_limit_chip_$limitVal")
+                                        )
+                                    }
+                                }
+                                if (memoryLimitMb > 0) {
+                                    Slider(
+                                        value = memoryLimitMb.coerceIn(256, maxSliderMb).toFloat(),
+                                        onValueChange = { raw ->
+                                            memoryLimitMb = ((raw / 64f).roundToInt() * 64).coerceIn(256, maxSliderMb)
+                                        },
+                                        valueRange = 256f..maxSliderMb.toFloat(),
+                                        modifier = Modifier.testTag("ai_slider_memory_limit")
+                                    )
+                                }
+
+                                val effectiveCtxPreview = contextSize.coerceIn(512, memoryBudget.maxAllowedContextSize)
+                                val estPeakMb = memoryBudget.estimatedPeakRamMbFor(effectiveCtxPreview)
+                                val memRatio = (estPeakMb.toFloat() / memoryBudget.effectiveMemoryLimitMb.coerceAtLeast(1).toFloat())
+                                    .coerceIn(0f, 1f)
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (!memoryBudget.canLoadModel) {
+                                        ExpenseCoral.copy(alpha = 0.12f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_memory_budget_summary")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val modelInfoLine = if (memoryBudget.modelFileSizeMb > 0) {
+                                            buildString {
+                                                append("权重 ${memoryBudget.modelFileSizeMb}MB")
+                                                if (memoryBudget.modelArchitecture.isNotBlank()) {
+                                                    append(" · ${memoryBudget.modelArchitecture}")
+                                                }
+                                                append(
+                                                    String.format(
+                                                        Locale.US,
+                                                        " · KV约 %.1fMB/1K",
+                                                        memoryBudget.estimatedKvPer1kTokensMb
+                                                    )
+                                                )
+                                                if (memoryBudget.modelTrainContextLength > 0) {
+                                                    append(" · 训练窗 ${memoryBudget.modelTrainContextLength}")
+                                                }
+                                            }
+                                        } else {
+                                            "未检测到本地 .gguf 权重，当前按默认小模型规格估算内存预算"
+                                        }
+                                        Text(
+                                            text = modelInfoLine,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { memRatio },
+                                            color = if (!memoryBudget.canLoadModel || memRatio >= 0.92f) {
+                                                ExpenseCoral
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                        )
+                                        Text(
+                                            text = if (!memoryBudget.canLoadModel) {
+                                                memoryBudget.statusMessage
+                                            } else {
+                                                "当前预计峰值约 ${estPeakMb}MB / 上限 ${memoryBudget.effectiveMemoryLimitMb}MB（设备总内存 ${memoryBudget.deviceTotalRamMb}MB）"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (!memoryBudget.canLoadModel) ExpenseCoral else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Dynamic Context Size
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("上下文长度 (Context Size)", style = MaterialTheme.typography.labelLarge)
                                     Text(
-                                        text = "$contextSize",
+                                        text = "$contextSize（最大 ${memoryBudget.maxAllowedContextSize}）",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(
-                                        512 to "512 (省内存)",
-                                        1024 to "1024 (推荐)",
-                                        2048 to "2048",
-                                        4096 to "4096"
-                                    ).forEach { (ctx, label) ->
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    memoryBudget.selectableContextOptions.forEach { ctx ->
+                                        val label = when {
+                                            ctx == 2048 -> "2048 (推荐)"
+                                            ctx == memoryBudget.maxAllowedContextSize && ctx < 2048 -> "$ctx (最大)"
+                                            ctx == 512 -> "512 (极省)"
+                                            else -> "$ctx"
+                                        }
                                         FilterChip(
                                             selected = contextSize == ctx,
                                             onClick = { contextSize = ctx },
