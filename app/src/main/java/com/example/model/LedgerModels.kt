@@ -471,6 +471,31 @@ data class LocalModelPreset(
     val files: List<LocalModelFileSpec>
 )
 
+enum class AiKeyValueMode(val label: String, val configValue: String, val description: String) {
+    STRICT_ONE_TO_ONE(
+        label = "严格 1:1 单值",
+        configValue = "STRICT_1_TO_1",
+        description = "每个键严格输出单个值（如 \"type\":\"INCOME\"、\"channel\":\"微信支付\"）"
+    ),
+    ONE_TO_MANY(
+        label = "1:n 多值组合",
+        configValue = "ONE_TO_MANY",
+        description = "分类与渠道支持 1:n 组合输出（如 \"channel\":\"微信支付|银行卡|招商银行\"）"
+    );
+
+    companion object {
+        fun fromRaw(raw: String?): AiKeyValueMode {
+            val clean = raw?.trim().orEmpty()
+            return entries.firstOrNull {
+                it.name.equals(clean, ignoreCase = true) ||
+                    it.configValue.equals(clean, ignoreCase = true) ||
+                    (clean.equals("1:1", ignoreCase = true) && it == STRICT_ONE_TO_ONE) ||
+                    (clean.equals("1:n", ignoreCase = true) && it == ONE_TO_MANY)
+            } ?: STRICT_ONE_TO_ONE
+        }
+    }
+}
+
 data class AiConfig(
     val providerMode: AiProviderMode = AiProviderMode.DISABLED,
     val localModelId: String = "lfm25-350m-q4km",
@@ -490,7 +515,8 @@ data class AiConfig(
     val repeatPenalty: Float = 1.1f,
     val seed: Int = -1,
     val localAutoUnloadSeconds: Int = 45,
-    val localMemoryLimitMb: Int = 512
+    val localMemoryLimitMb: Int = 512,
+    val keyValueMode: AiKeyValueMode = AiKeyValueMode.STRICT_ONE_TO_ONE
 )
 
 data class AiChatMessage(
@@ -738,6 +764,13 @@ object FeatureTipsCatalog {
     const val CHANNEL_ATTRIBUTION = "channel_attribution"
     const val MANUAL_IMPORT_FORMAT = "manual_import_format"
     const val AI_AMOUNT_GUARD = "ai_amount_guard"
+    const val AI_LOCAL_MODEL_INTRO = "ai_local_model_intro"
+    const val AI_FALLBACK_STRATEGY = "ai_fallback_strategy"
+    const val AI_SCHEMA_CONFIG_HINT = "ai_schema_config_hint"
+    const val AI_TUNING_CHAT_HINT = "ai_tuning_chat_hint"
+    const val CATEGORY_HIERARCHY = "category_hierarchy"
+    const val BILL_FIELDS_ORDER = "bill_fields_order"
+    const val LOCAL_BACKUP_ENCRYPTION = "local_backup_encryption"
     const val APP_LIST_PERMISSION = "app_list_permission"
 
     val allTips: List<FeatureTipSpec> = listOf(
@@ -782,9 +815,19 @@ object FeatureTipsCatalog {
             shortText = "按同金额+近时间聚类，优先保留信息较全的一条；搜索后批量操作仅影响当前搜索结果，长按可看详情"
         ),
         FeatureTipSpec(
+            id = CATEGORY_HIERARCHY,
+            title = "分类排序与归属说明",
+            shortText = "长按拖动排序；将 A 拖到 B 上稍作停顿待 B 高光后松手即可归属进 B，点击含子类项可展开/收起，各项修改均可撤回"
+        ),
+        FeatureTipSpec(
             id = CHANNEL_ATTRIBUTION,
             title = "渠道归属与排序说明",
             shortText = "长按拖动排序，拖到目标项高亮时松手即可归属；支持仅显示父类或全部子类，默认花呗/余额宝归属支付宝，零钱/零钱通归属微信支付"
+        ),
+        FeatureTipSpec(
+            id = BILL_FIELDS_ORDER,
+            title = "账单字段排序与折叠说明",
+            shortText = "长按条目上下拖动可调整账单详情与编辑页各大项顺序；可选信息支持自定义新增、折叠并同步 AI 提示词与全局搜索"
         ),
         FeatureTipSpec(
             id = MANUAL_IMPORT_FORMAT,
@@ -792,9 +835,34 @@ object FeatureTipsCatalog {
             shortText = "支持微信/支付宝 11 列及农行等银行流水 CSV / XLSX / JSON，自动识别重复与互转"
         ),
         FeatureTipSpec(
+            id = LOCAL_BACKUP_ENCRYPTION,
+            title = "加密备份与恢复说明",
+            shortText = "本地备份采用 AES-256-GCM 加密 ZIP 归档保存，支持自定义密码并向下兼容旧版明文 JSON 导入"
+        ),
+        FeatureTipSpec(
             id = AI_AMOUNT_GUARD,
             title = "AI 金额单位防误触说明",
             shortText = "仅识别含明确货币单位的金额，自动过滤 10086、验证码等无单位裸数字通知"
+        ),
+        FeatureTipSpec(
+            id = AI_LOCAL_MODEL_INTRO,
+            title = "本地端侧大模型简介说明",
+            shortText = "内置轻量词表模型与 ≤350MB 端侧 GGUF 大模型（如 LiquidAI LFM2.5-350M Q4_K_M），按需下载后纯离线运行（零额外可执行代码加载，合规安全）。"
+        ),
+        FeatureTipSpec(
+            id = AI_FALLBACK_STRATEGY,
+            title = "AI 兜底触发策略说明",
+            shortText = "关闭「仅规则兜底」后将优先调用 AI 对所有动账通知进行深度语义、多渠道与分类提取"
+        ),
+        FeatureTipSpec(
+            id = AI_SCHEMA_CONFIG_HINT,
+            title = "大模型 1:1 / 1:n 配置文件说明",
+            shortText = "可在外部目录 xiaobenben/ai_schema_config.jsonc 中用注释方式精细定制各字段 1:1 / 1:n 输出策略与分隔符，修改后点击重载即生效"
+        ),
+        FeatureTipSpec(
+            id = AI_TUNING_CHAT_HINT,
+            title = "调参与对话测试使用提示",
+            shortText = "发送任意消息可实测端侧 GGUF 或在线 API 速率与输出；端侧模型按需加载并在空闲后自动释放内存"
         ),
         FeatureTipSpec(
             id = APP_LIST_PERMISSION,
@@ -967,6 +1035,7 @@ data class LedgerTransaction(
     val txParseMethod: ParseMethod get() = ParseMethod.fromRaw(parseMethod)
     val currencyInfo: CurrencyInfo get() = CurrencyCatalog.resolve(currencyCode)
     val splitChannels: List<String> get() = ChannelSplitter.splitChannels(channel)
+    val splitCategories: List<String> get() = CategorySplitter.splitCategories(category)
 
     fun matchesSearchQuery(
         rawQuery: String,
@@ -988,9 +1057,9 @@ data class LedgerTransaction(
         val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
         val dateDash = "%04d-%02d-%02d".format(java.util.Locale.US, year, month, day)
         val dateCompact = "%04d%02d%02d".format(java.util.Locale.US, year, month, day)
-        val resolvedCategoryParent = if (categoryParentMap.isNotEmpty()) {
-            CategoryCatalog.resolveRootParent(category, categoryParentMap)
-        } else null
+        val resolvedCategoryParents = if (categoryParentMap.isNotEmpty()) {
+            splitCategories.map { CategoryCatalog.resolveRootParent(it, categoryParentMap) }
+        } else emptyList()
         val resolvedChannelParents = if (channelParentMap.isNotEmpty()) {
             splitChannels.map { ChannelCatalog.resolveRootParent(it, channelParentMap) }
         } else emptyList()
@@ -998,7 +1067,8 @@ data class LedgerTransaction(
         return tokens.all { q ->
             merchant.contains(q, ignoreCase = true) ||
                 category.contains(q, ignoreCase = true) ||
-                (resolvedCategoryParent?.contains(q, ignoreCase = true) == true) ||
+                splitCategories.any { it.contains(q, ignoreCase = true) } ||
+                resolvedCategoryParents.any { it.contains(q, ignoreCase = true) } ||
                 channel.contains(q, ignoreCase = true) ||
                 splitChannels.any { it.contains(q, ignoreCase = true) } ||
                 resolvedChannelParents.any { it.contains(q, ignoreCase = true) } ||
@@ -1058,7 +1128,10 @@ data class LedgerTransaction(
                 SimilarBillCriterion.CATEGORY -> {
                     val a = category.trim()
                     val b = target.category.trim()
-                    a.isNotEmpty() && b.isNotEmpty() && a.equals(b, ignoreCase = true)
+                    a.isNotEmpty() && b.isNotEmpty() && (
+                        a.equals(b, ignoreCase = true) ||
+                            splitCategories.any { cat -> target.splitCategories.any { it.equals(cat, ignoreCase = true) } }
+                        )
                 }
                 SimilarBillCriterion.TYPE -> txType == target.txType
                 SimilarBillCriterion.AMOUNT -> amountCents == target.amountCents
@@ -1098,23 +1171,93 @@ enum class SimilarBillCriterion(val label: String) {
 }
 
 object ChannelSplitter {
+    const val CANONICAL_SEPARATOR = "|"
     private val COMPOSITE_DELIMITER_REGEX = Regex("""[&＆+＋、/|｜;；,，]+""")
 
     fun splitChannels(rawChannel: String?): List<String> {
         val cleaned = rawChannel?.trim().orEmpty()
         if (cleaned.isEmpty()) return listOf("未知渠道")
+        val seenLower = HashSet<String>()
         val parts = cleaned
             .split(COMPOSITE_DELIMITER_REGEX)
             .map { it.trim() }
-            .filter { it.isNotEmpty() && it != "-" && it != "/" }
-            .distinct()
+            .filter { token ->
+                token.isNotEmpty() && token != "-" && token != "/" && !token.equals("null", ignoreCase = true) &&
+                    seenLower.add(token.lowercase())
+            }
         return if (parts.isEmpty()) listOf(cleaned) else parts
+    }
+
+    fun joinChannels(
+        items: Collection<String>,
+        delimiter: String = CANONICAL_SEPARATOR,
+        maxItems: Int = 5,
+        maxLength: Int = 96
+    ): String {
+        val sep = delimiter.ifBlank { CANONICAL_SEPARATOR }
+        val seenLower = HashSet<String>()
+        val cleaned = items
+            .flatMap { splitChannels(it) }
+            .map { it.trim() }
+            .filter { token ->
+                token.isNotEmpty() && token != "未知渠道" && !token.equals("null", ignoreCase = true) &&
+                    seenLower.add(token.lowercase())
+            }
+            .take(maxItems.coerceAtLeast(1))
+        return if (cleaned.isEmpty()) "未知渠道" else cleaned.joinToString(sep).take(maxLength)
     }
 
     fun matchesChannel(rawChannel: String?, targetChannel: String): Boolean {
         val target = targetChannel.trim()
         if (target.isEmpty()) return false
         return splitChannels(rawChannel).any { it.equals(target, ignoreCase = true) }
+    }
+}
+
+object CategorySplitter {
+    const val CANONICAL_SEPARATOR = "|"
+    private val COMPOSITE_DELIMITER_REGEX = Regex("""[|｜&＆+＋、/;；,，]+""")
+
+    fun splitCategories(rawCategory: String?): List<String> {
+        val cleaned = rawCategory?.trim().orEmpty()
+        if (cleaned.isEmpty()) return listOf("其他")
+        val seenLower = HashSet<String>()
+        val parts = cleaned
+            .split(COMPOSITE_DELIMITER_REGEX)
+            .map { it.trim() }
+            .filter { token ->
+                token.isNotEmpty() && token != "-" && token != "/" && !token.equals("null", ignoreCase = true) &&
+                    seenLower.add(token.lowercase())
+            }
+        return if (parts.isEmpty()) listOf(cleaned) else parts
+    }
+
+    fun primaryCategory(rawCategory: String?): String =
+        splitCategories(rawCategory).firstOrNull()?.ifBlank { "其他" } ?: "其他"
+
+    fun joinCategories(
+        items: Collection<String>,
+        delimiter: String = CANONICAL_SEPARATOR,
+        maxItems: Int = 4,
+        maxLength: Int = 80
+    ): String {
+        val sep = delimiter.ifBlank { CANONICAL_SEPARATOR }
+        val seenLower = HashSet<String>()
+        val cleaned = items
+            .flatMap { splitCategories(it) }
+            .map { it.trim() }
+            .filter { token ->
+                token.isNotEmpty() && !token.equals("null", ignoreCase = true) &&
+                    seenLower.add(token.lowercase())
+            }
+            .take(maxItems.coerceAtLeast(1))
+        return if (cleaned.isEmpty()) "其他" else cleaned.joinToString(sep).take(maxLength)
+    }
+
+    fun matchesCategory(rawCategory: String?, targetCategory: String): Boolean {
+        val target = targetCategory.trim()
+        if (target.isEmpty()) return false
+        return splitCategories(rawCategory).any { it.equals(target, ignoreCase = true) }
     }
 }
 
@@ -1312,21 +1455,25 @@ object CategoryCatalog {
         result.addAll(categoriesForType(type, settings))
         transactions.forEach { tx ->
             if (tx.txType == type) {
-                val cat = tx.category.trim().take(24)
-                if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") {
-                    result.add(cat)
+                CategorySplitter.splitCategories(tx.category).forEach { token ->
+                    val cat = token.trim().take(24)
+                    if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") {
+                        result.add(cat)
+                    }
                 }
             }
         }
         val configuredAll = allActiveCategories(settings).toHashSet()
         rules.forEach { rule ->
             if (rule.isIgnoreRule) return@forEach
-            val cat = rule.defaultCategory.trim().take(24)
-            if (cat.isEmpty() || cat == "自动" || cat == "非账单") return@forEach
-            val matchesType = rule.defaultType.equals(type.name, ignoreCase = true) ||
-                (rule.defaultType.equals("AUTO", ignoreCase = true) && type == TransactionType.EXPENSE && cat !in configuredAll)
-            if (matchesType) {
-                result.add(cat)
+            CategorySplitter.splitCategories(rule.defaultCategory).forEach { token ->
+                val cat = token.trim().take(24)
+                if (cat.isEmpty() || cat == "自动" || cat == "非账单") return@forEach
+                val matchesType = rule.defaultType.equals(type.name, ignoreCase = true) ||
+                    (rule.defaultType.equals("AUTO", ignoreCase = true) && type == TransactionType.EXPENSE && cat !in configuredAll)
+                if (matchesType) {
+                    result.add(cat)
+                }
             }
         }
         return result.toList()
@@ -1342,13 +1489,17 @@ object CategoryCatalog {
         result.addAll(allExistingCategoriesForType(TransactionType.INCOME, settings, transactions, rules))
         result.addAll(allExistingCategoriesForType(TransactionType.TRANSFER, settings, transactions, rules))
         transactions.forEach { tx ->
-            val cat = tx.category.trim().take(24)
-            if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") result.add(cat)
+            CategorySplitter.splitCategories(tx.category).forEach { token ->
+                val cat = token.trim().take(24)
+                if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") result.add(cat)
+            }
         }
         rules.forEach { rule ->
             if (!rule.isIgnoreRule) {
-                val cat = rule.defaultCategory.trim().take(24)
-                if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") result.add(cat)
+                CategorySplitter.splitCategories(rule.defaultCategory).forEach { token ->
+                    val cat = token.trim().take(24)
+                    if (cat.isNotEmpty() && cat != "自动" && cat != "非账单") result.add(cat)
+                }
             }
         }
         return result.toList()
@@ -1379,8 +1530,30 @@ object CategoryCatalog {
         showChildren: Boolean
     ): String {
         val clean = rawCategory.trim().ifBlank { "其他" }
-        if (showChildren || parentMap.isEmpty()) return clean
-        return resolveRootParent(clean, parentMap)
+        val parts = CategorySplitter.splitCategories(clean)
+        if (parts.size <= 1) {
+            val single = parts.firstOrNull() ?: clean
+            return if (showChildren || parentMap.isEmpty()) single else resolveRootParent(single, parentMap)
+        }
+        val mapped = parts
+            .map { token -> if (showChildren || parentMap.isEmpty()) token else resolveRootParent(token, parentMap) }
+            .filter { it.isNotBlank() }
+            .distinct()
+        return if (mapped.isEmpty()) "其他" else mapped.joinToString(CategorySplitter.CANONICAL_SEPARATOR).take(80)
+    }
+
+    fun replaceCategoryToken(rawCategory: String, oldName: String, newName: String): String {
+        val cleanOld = oldName.trim()
+        val cleanNew = newName.trim().take(24)
+        if (cleanOld.isEmpty() || cleanNew.isEmpty()) return rawCategory
+        if (rawCategory.trim().equals(cleanOld, ignoreCase = true)) return cleanNew
+        val parts = CategorySplitter.splitCategories(rawCategory)
+        if (parts.none { it.equals(cleanOld, ignoreCase = true) }) return rawCategory
+        val replaced = parts
+            .map { if (it.equals(cleanOld, ignoreCase = true)) cleanNew else it }
+            .filter { it.isNotBlank() }
+            .distinct()
+        return if (replaced.isEmpty()) cleanNew else replaced.joinToString(CategorySplitter.CANONICAL_SEPARATOR).take(80)
     }
 
     fun canAssignParent(child: String, targetParent: String, parentMap: Map<String, String>): Boolean {
@@ -1582,13 +1755,16 @@ object ChannelCatalog {
     fun normalizeRecognizedChannel(
         rawChannel: String?,
         parentMap: Map<String, String> = defaultChannelParentMap,
-        collapseToParent: Boolean = true
+        collapseToParent: Boolean = true,
+        preferredSeparator: String? = null
     ): String {
         val trimmed = rawChannel?.trim().orEmpty()
         if (trimmed.isEmpty()) return "未知渠道"
+        val sep = preferredSeparator?.takeIf { it.isNotBlank() }
+            ?: if (trimmed.contains('|') || trimmed.contains('｜')) ChannelSplitter.CANONICAL_SEPARATOR else "&"
         val parts = ChannelSplitter.splitChannels(trimmed)
         if (!collapseToParent) {
-            return if (parts.isEmpty()) trimmed.take(60) else parts.joinToString("&").take(60)
+            return if (parts.isEmpty()) trimmed.take(96) else parts.joinToString(sep).take(96)
         }
         if (parts.size <= 1) {
             return attributeSingleChannelToken(parts.firstOrNull() ?: trimmed, parentMap).ifBlank { "未知渠道" }
@@ -1597,7 +1773,7 @@ object ChannelCatalog {
             .map { attributeSingleChannelToken(it, parentMap) }
             .filter { it.isNotBlank() }
             .distinct()
-        return if (mapped.isEmpty()) "未知渠道" else mapped.joinToString("&").take(60)
+        return if (mapped.isEmpty()) "未知渠道" else mapped.joinToString(sep).take(96)
     }
 
     fun normalizeChannelList(raw: List<String>, defaults: List<String> = defaultChannels): List<String> {
@@ -1650,13 +1826,14 @@ object ChannelCatalog {
         val cleanNew = newName.trim().take(28)
         if (cleanOld.isEmpty() || cleanNew.isEmpty()) return rawChannel
         if (rawChannel.trim().equals(cleanOld, ignoreCase = true)) return cleanNew
+        val sep = if (rawChannel.contains('|') || rawChannel.contains('｜')) ChannelSplitter.CANONICAL_SEPARATOR else "&"
         val parts = ChannelSplitter.splitChannels(rawChannel)
         if (parts.none { it.equals(cleanOld, ignoreCase = true) }) return rawChannel
         val replaced = parts
             .map { if (it.equals(cleanOld, ignoreCase = true)) cleanNew else it }
             .filter { it.isNotBlank() }
             .distinct()
-        return if (replaced.isEmpty()) cleanNew else replaced.joinToString("&").take(60)
+        return if (replaced.isEmpty()) cleanNew else replaced.joinToString(sep).take(96)
     }
 }
 

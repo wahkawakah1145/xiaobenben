@@ -101,7 +101,9 @@ import com.example.model.AppIconStyle
 import com.example.model.BillFieldCatalog
 import com.example.model.BillFieldConfig
 import com.example.model.CategoryCatalog
+import com.example.model.CategorySplitter
 import com.example.model.ChannelCatalog
+import com.example.model.ChannelSplitter
 import com.example.model.CurrencyCatalog
 import com.example.model.IconVisualStyle
 import com.example.model.LedgerTransaction
@@ -292,8 +294,11 @@ fun categoryIcon(
     category: String,
     customIcons: Map<String, String> = emptyMap()
 ): ImageVector {
-    val customKey = customIcons[category] ?: customIcons[category.trim()]
-    return CategoryIconCatalog.iconByKey(customKey) ?: defaultCategoryIcon(category)
+    val primary = CategorySplitter.primaryCategory(category)
+    val customKey = customIcons[category]
+        ?: customIcons[category.trim()]
+        ?: customIcons[primary]
+    return CategoryIconCatalog.iconByKey(customKey) ?: defaultCategoryIcon(primary)
 }
 
 fun transactionTypeColor(type: TransactionType): Color {
@@ -929,6 +934,7 @@ fun TransactionEditorDialog(
         merchantOrderNo: String?
     ) -> Unit)? = null,
     onSaveCustomFields: ((Map<String, String>) -> Unit)? = null,
+    onSetLearnTemplate: ((Boolean) -> Unit)? = null,
     onMarkAsNonBill: (() -> Unit)? = null
 ) {
     val billFields = BillFieldCatalog.normalizeFields(LocalBillFieldsConfig.current)
@@ -1025,8 +1031,16 @@ fun TransactionEditorDialog(
         } else {
             CategoryCatalog.topLevelCategories(raw, hierarchy.categoryParentMap)
         }
-        if (category.isNotBlank() && category !in base) base + category else base
+        val extra = CategorySplitter.splitCategories(category).filter { it.isNotBlank() && it !in base }
+        if (extra.isNotEmpty()) base + extra else base
     }
+    var multiSelectChannelMode by remember(initialTransaction?.id) {
+        mutableStateOf(ChannelSplitter.splitChannels(channel).size > 1)
+    }
+    var multiSelectCategoryMode by remember(initialTransaction?.id) {
+        mutableStateOf(CategorySplitter.splitCategories(category).size > 1)
+    }
+    var learnTemplateOnSave by remember(initialTransaction?.id) { mutableStateOf(false) }
 
     val canFindSimilar = initialTransaction != null && allTransactions.isNotEmpty() && onBatchApplySimilar != null
     var showSimilarPanel by remember(initialTransaction?.id) { mutableStateOf(false) }
@@ -1073,7 +1087,8 @@ fun TransactionEditorDialog(
         } else {
             ChannelCatalog.topLevelChannels(raw, hierarchy.channelParentMap)
         }
-        if (channel.isNotBlank() && channel !in base && !channel.contains('&')) base + channel else base
+        val extra = ChannelSplitter.splitChannels(channel).filter { it.isNotBlank() && it !in base }
+        if (extra.isNotEmpty()) base + extra else base
     }
     val currencyInfo = CurrencyCatalog.resolve(selectedCurrency)
     val buildCleanedCustomFields: () -> Map<String, String> = {
@@ -1321,41 +1336,119 @@ fun TransactionEditorDialog(
                         }
 
                         BillFieldCatalog.ID_CHANNEL -> {
-                            Text(field.label, style = MaterialTheme.typography.labelMedium)
+                            val selectedChannelTokens = ChannelSplitter.splitChannels(channel)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (selectedChannelTokens.size > 1) {
+                                        "${field.label}（已选 ${selectedChannelTokens.size} 项）"
+                                    } else {
+                                        field.label
+                                    },
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                FilterChip(
+                                    selected = multiSelectChannelMode,
+                                    onClick = { multiSelectChannelMode = !multiSelectChannelMode },
+                                    label = { Text("1:n 多选", style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.testTag("editor_channel_multiselect_toggle")
+                                )
+                            }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 quickChannels.forEach { item ->
+                                    val isSelected = selectedChannelTokens.any { it.equals(item, ignoreCase = true) }
                                     FilterChip(
-                                        selected = channel == item,
-                                        onClick = { channel = item },
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (!multiSelectChannelMode) {
+                                                channel = item
+                                            } else {
+                                                val current = ChannelSplitter.splitChannels(channel)
+                                                val next = if (isSelected) {
+                                                    val removed = current.filterNot { it.equals(item, ignoreCase = true) }
+                                                    if (removed.isEmpty()) listOf(item) else removed
+                                                } else {
+                                                    (current + item).distinctBy { it.lowercase() }.take(5)
+                                                }
+                                                channel = ChannelSplitter.joinChannels(next)
+                                            }
+                                        },
                                         label = { Text(item) }
                                     )
                                 }
                             }
                             OutlinedTextField(
                                 value = channel,
-                                onValueChange = { channel = it },
-                                label = { Text("自定义渠道或银行名") },
+                                onValueChange = { channel = it.take(96) },
+                                label = { Text("渠道或银行名（可用 | 组合多个）") },
+                                placeholder = { Text("如 微信支付|银行卡|招商银行") },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("editor_channel_input")
                             )
                         }
 
                         BillFieldCatalog.ID_CATEGORY -> {
-                            Text(field.label, style = MaterialTheme.typography.labelMedium)
+                            val selectedCategoryTokens = CategorySplitter.splitCategories(category)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (selectedCategoryTokens.size > 1) {
+                                        "${field.label}（已选 ${selectedCategoryTokens.size} 项）"
+                                    } else {
+                                        field.label
+                                    },
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                FilterChip(
+                                    selected = multiSelectCategoryMode,
+                                    onClick = { multiSelectCategoryMode = !multiSelectCategoryMode },
+                                    label = { Text("1:n 多选", style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.testTag("editor_category_multiselect_toggle")
+                                )
+                            }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 availableCategories.forEach { cat ->
+                                    val isSelected = selectedCategoryTokens.any { it.equals(cat, ignoreCase = true) }
                                     FilterChip(
-                                        selected = category == cat,
-                                        onClick = { category = cat },
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (!multiSelectCategoryMode) {
+                                                category = cat
+                                            } else {
+                                                val current = CategorySplitter.splitCategories(category)
+                                                val next = if (isSelected) {
+                                                    val removed = current.filterNot { it.equals(cat, ignoreCase = true) }
+                                                    if (removed.isEmpty()) listOf(cat) else removed
+                                                } else {
+                                                    (current + cat).distinctBy { it.lowercase() }.take(4)
+                                                }
+                                                category = CategorySplitter.joinCategories(next)
+                                            }
+                                        },
                                         label = { Text(cat) }
                                     )
                                 }
+                            }
+                            if (selectedCategoryTokens.size > 1) {
+                                Text(
+                                    text = "当前组合：${selectedCategoryTokens.joinToString(" | ")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
 
@@ -1690,6 +1783,7 @@ fun TransactionEditorDialog(
                                                 merchantOrderNo.trim().ifBlank { null }
                                             )
                                             onSaveCustomFields?.invoke(buildCleanedCustomFields())
+                                            onSetLearnTemplate?.invoke(learnTemplateOnSave)
                                             onSave(
                                                 cents,
                                                 selectedCurrency,
@@ -1720,6 +1814,27 @@ fun TransactionEditorDialog(
                                 }
                             }
                         }
+                    }
+                }
+
+                if (initialTransaction != null && !initialTransaction.rawNotification.isNullOrBlank() && onSetLearnTemplate != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { learnTemplateOnSave = !learnTemplateOnSave }
+                            .testTag("editor_learn_template_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = learnTemplateOnSave,
+                            onCheckedChange = { learnTemplateOnSave = it },
+                            modifier = Modifier.testTag("editor_learn_template_checkbox")
+                        )
+                        Text(
+                            text = "同时更新该通知的规则模板（默认不更新）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -1754,6 +1869,7 @@ fun TransactionEditorDialog(
                         merchantOrderNo.trim().ifBlank { null }
                     )
                     onSaveCustomFields?.invoke(buildCleanedCustomFields())
+                    onSetLearnTemplate?.invoke(learnTemplateOnSave)
                     onSave(
                         cents,
                         selectedCurrency,

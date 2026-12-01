@@ -249,16 +249,23 @@ fun AnalyticsScreen(
         settings.categoryParentMap,
         settings.categoryShowChildren
     ) {
-        periodExpenseTxs
-            .groupBy {
-                com.example.model.CategoryCatalog.resolveDisplayCategory(
-                    it.category,
-                    settings.categoryParentMap,
-                    settings.categoryShowChildren
-                )
-            }
-            .mapValues { (_, list) -> list.sumOf { toBase(it) } }
-            .entries
+        val sums = LinkedHashMap<String, Long>()
+        periodExpenseTxs.forEach { tx ->
+            val cents = toBase(tx)
+            com.example.model.CategorySplitter.splitCategories(tx.category)
+                .map { sub ->
+                    com.example.model.CategoryCatalog.resolveDisplayCategory(
+                        sub,
+                        settings.categoryParentMap,
+                        settings.categoryShowChildren
+                    )
+                }
+                .distinct()
+                .forEach { resolved ->
+                    sums[resolved] = (sums[resolved] ?: 0L) + cents
+                }
+        }
+        sums.entries
             .sortedByDescending { it.value }
             .mapIndexed { index, entry ->
                 ChartDatum(entry.key, entry.value, ChartPalette[index % ChartPalette.size])
@@ -308,12 +315,14 @@ fun AnalyticsScreen(
         settings.categoryShowChildren
     ) {
         selectedCategoryFilter?.let { target ->
-            periodExpenseTxs.filter {
-                com.example.model.CategoryCatalog.resolveDisplayCategory(
-                    it.category,
-                    settings.categoryParentMap,
-                    settings.categoryShowChildren
-                ) == target
+            periodExpenseTxs.filter { tx ->
+                com.example.model.CategorySplitter.splitCategories(tx.category).any { sub ->
+                    com.example.model.CategoryCatalog.resolveDisplayCategory(
+                        sub,
+                        settings.categoryParentMap,
+                        settings.categoryShowChildren
+                    ) == target
+                } || com.example.model.CategorySplitter.matchesCategory(tx.category, target)
             }.sortedByDescending { it.occurredAtMillis }
         } ?: emptyList()
     }
@@ -1515,6 +1524,7 @@ fun AnalyticsScreen(
         var extTxNo: String? = tx.transactionNo
         var extMerchantOrderNo: String? = tx.merchantOrderNo
         var extCustomFields: Map<String, String> = tx.customFields
+        var learnTemplate = false
         TransactionEditorDialog(
             initialTransaction = tx,
             defaultCurrencyCode = baseCurrency,
@@ -1544,6 +1554,7 @@ fun AnalyticsScreen(
                 extMerchantOrderNo = mno
             },
             onSaveCustomFields = { extCustomFields = it },
+            onSetLearnTemplate = { learnTemplate = it },
             onSave = { amountCents, currencyCode, type, category, merchant, channel, tail, note, occurredAtMillis ->
                 viewModel.updateTransaction(
                     txId = tx.id,
@@ -1557,6 +1568,7 @@ fun AnalyticsScreen(
                     note = note,
                     occurredAtMillis = occurredAtMillis,
                     confirmed = true,
+                    learnFormatTemplate = learnTemplate,
                     tradeType = extTradeType,
                     productName = extProductName,
                     tradeStatus = extTradeStatus,

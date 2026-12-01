@@ -64,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.CurrencyExchangeManager
 import com.example.model.AnalyticsGranularity
+import com.example.model.CategorySplitter
 import com.example.model.ChannelSplitter
 import com.example.model.CurrencyCatalog
 import com.example.model.LedgerTransaction
@@ -120,7 +121,7 @@ object SpendingTrendCalculator {
         referenceTimeMillis: Long = System.currentTimeMillis()
     ): Pair<String, List<TrendBucketPoint>> {
         val filtered = transactions.filter { tx ->
-            val catOk = categoryFilter.isNullOrBlank() || tx.category.equals(categoryFilter, ignoreCase = true)
+            val catOk = categoryFilter.isNullOrBlank() || CategorySplitter.matchesCategory(tx.category, categoryFilter)
             val chOk = channelFilter.isNullOrBlank() || ChannelSplitter.matchesChannel(tx.channel, channelFilter)
             catOk && chOk
         }

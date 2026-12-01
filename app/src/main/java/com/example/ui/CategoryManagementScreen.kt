@@ -69,11 +69,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.BudgetSettings
 import com.example.model.CategoryCatalog
+import com.example.model.CategorySplitter
 import com.example.model.CustomParsingRule
+import com.example.model.FeatureTipsCatalog
 import com.example.model.LedgerTransaction
 import com.example.model.TransactionType
 import com.example.ui.components.CategoryIconCatalog
 import com.example.ui.components.DraggableHierarchyColumn
+import com.example.ui.components.FeatureTipBanner
 import com.example.ui.components.LinkedTransactionsDialog
 import com.example.ui.components.categoryIcon
 import com.example.ui.components.transactionTypeColor
@@ -92,6 +95,7 @@ fun CategoryManagementScreen(
     modifier: Modifier = Modifier
 ) {
     val observedRulesState by viewModel.rulesState.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearanceState.collectAsStateWithLifecycle()
     val effectiveRulesState = rulesState ?: observedRulesState
     val allTransactions = (transactionsState as? UiState.Success)?.data ?: emptyList()
     val allRules = (effectiveRulesState as? UiState.Success)?.data ?: emptyList()
@@ -133,12 +137,24 @@ fun CategoryManagementScreen(
     }
 
     val txListByCategory = remember(allTransactions, selectedType) {
+        val grouped = LinkedHashMap<String, MutableList<LedgerTransaction>>()
         allTransactions
             .filter { it.type == selectedType.name }
-            .groupBy { it.category }
+            .forEach { tx ->
+                CategorySplitter.splitCategories(tx.category).distinct().forEach { subCat ->
+                    grouped.getOrPut(subCat) { mutableListOf() }.add(tx)
+                }
+            }
+        grouped
     }
     val ruleCountByCategory = remember(allRules) {
-        allRules.filterNot { it.isIgnoreRule }.groupingBy { it.defaultCategory }.eachCount()
+        val counts = LinkedHashMap<String, Int>()
+        allRules.filterNot { it.isIgnoreRule }.forEach { rule ->
+            CategorySplitter.splitCategories(rule.defaultCategory).distinct().forEach { subCat ->
+                counts[subCat] = (counts[subCat] ?: 0) + 1
+            }
+        }
+        counts
     }
     val accentColor = transactionTypeColor(selectedType)
     val listState = rememberLazyListState()
@@ -184,13 +200,11 @@ fun CategoryManagementScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = settingsHighlightedText(
-                                "长按拖动排序；将 A 拖到 B 上稍作停顿待 B 高光后松手即可归属进 B。点击含子类项可展开/收起，各项修改均可撤回。",
-                                ROUTE_SETTINGS_CATEGORIES
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        FeatureTipBanner(
+                            tipId = FeatureTipsCatalog.CATEGORY_HIERARCHY,
+                            text = "长按拖动排序；将 A 拖到 B 上稍作停顿待 B 高光后松手即可归属进 B。点击含子类项可展开/收起，各项修改均可撤回。",
+                            appearance = appearance,
+                            onDismiss = { viewModel.dismissFeatureTip(it) }
                         )
 
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {

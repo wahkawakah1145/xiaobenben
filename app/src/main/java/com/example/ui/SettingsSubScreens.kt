@@ -49,6 +49,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import com.example.ui.theme.AppIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -2469,6 +2471,7 @@ fun AppearanceHomeNavSettingsScreen(
                 } else {
                     FeatureTipsCatalog.allTips.count { it.id in appearance.dismissedTipIds }
                 }
+                var tipsListExpanded by rememberSaveable { mutableStateOf(false) }
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -2530,36 +2533,69 @@ fun AppearanceHomeNavSettingsScreen(
 
                         HorizontalDivider()
 
-                        FeatureTipsCatalog.allTips.forEach { spec ->
-                            val isVisible = appearance.isFeatureTipVisible(spec.id)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                ) {
-                                    Text(
-                                        text = spec.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = spec.shortText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tipsListExpanded = !tipsListExpanded }
+                                .padding(vertical = 4.dp)
+                                .testTag("feature_tips_expand_toggle"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = if (tipsListExpanded) {
+                                    "收起逐项提示开关（共 ${FeatureTipsCatalog.allTips.size} 项）"
+                                } else {
+                                    "展开逐项提示开关（共 ${FeatureTipsCatalog.allTips.size} 项 · 已关闭 $hiddenCount 项）"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = if (tipsListExpanded) {
+                                    Icons.Rounded.KeyboardArrowUp
+                                } else {
+                                    Icons.Rounded.KeyboardArrowDown
+                                },
+                                contentDescription = if (tipsListExpanded) "收起提示开关列表" else "展开提示开关列表",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(visible = tipsListExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FeatureTipsCatalog.allTips.forEach { spec ->
+                                    val isVisible = appearance.isFeatureTipVisible(spec.id)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = spec.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = spec.shortText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = isVisible,
+                                            onCheckedChange = { show ->
+                                                viewModel.setFeatureTipDismissed(spec.id, dismissed = !show)
+                                            },
+                                            modifier = Modifier.testTag("toggle_feature_tip_${spec.id}")
+                                        )
+                                    }
                                 }
-                                Switch(
-                                    checked = isVisible,
-                                    onCheckedChange = { show ->
-                                        viewModel.setFeatureTipDismissed(spec.id, dismissed = !show)
-                                    },
-                                    modifier = Modifier.testTag("toggle_feature_tip_${spec.id}")
-                                )
                             }
                         }
                     }

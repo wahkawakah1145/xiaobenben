@@ -283,14 +283,12 @@ fun AiSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("仅在规则无法确定时触发 AI（推荐）", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        text = "关闭后将优先调用 AI 对所有动账通知进行深度语义与分类提取",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Text(
+                                    text = "仅在规则无法确定时触发 AI（推荐）",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Switch(
                                     checked = fallbackOnly,
                                     onCheckedChange = { checked ->
@@ -300,6 +298,12 @@ fun AiSettingsScreen(
                                     modifier = Modifier.testTag("ai_fallback_switch")
                                 )
                             }
+                            FeatureTipBanner(
+                                tipId = FeatureTipsCatalog.AI_FALLBACK_STRATEGY,
+                                text = "关闭后将优先调用 AI 对所有动账通知进行深度语义与分类提取。",
+                                appearance = appearance,
+                                onDismiss = { viewModel.dismissFeatureTip(it) }
+                            )
                         }
                     }
                     }
@@ -319,10 +323,11 @@ fun AiSettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text("本地端侧大模型与开源小模型（按需下载）", style = MaterialTheme.typography.titleMedium)
-                            Text(
+                            FeatureTipBanner(
+                                tipId = FeatureTipsCatalog.AI_LOCAL_MODEL_INTRO,
                                 text = "内置轻量词表模型与 ≤350MB 端侧 GGUF 大模型（如 LiquidAI LFM2.5-350M Q4_K_M），按需下载后纯离线运行（零额外可执行代码加载，合规安全）。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                appearance = appearance,
+                                onDismiss = { viewModel.dismissFeatureTip(it) }
                             )
 
                             Text("模型下载源", style = MaterialTheme.typography.labelLarge)

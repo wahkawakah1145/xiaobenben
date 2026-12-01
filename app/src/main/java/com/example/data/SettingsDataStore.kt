@@ -157,6 +157,7 @@ class SettingsDataStore(private val context: Context) {
         val AI_SEED = intPreferencesKey("ai_seed")
         val AI_LOCAL_AUTO_UNLOAD_SECONDS = intPreferencesKey("ai_local_auto_unload_seconds")
         val AI_LOCAL_MEMORY_LIMIT_MB = intPreferencesKey("ai_local_memory_limit_mb")
+        val AI_KEY_VALUE_MODE = stringPreferencesKey("ai_key_value_mode")
     }
 
     val budgetSettingsFlow: Flow<BudgetSettings> = context.smartLedgerDataStore.data.map { prefs ->
@@ -303,7 +304,8 @@ class SettingsDataStore(private val context: Context) {
             localAutoUnloadSeconds = (prefs[Keys.AI_LOCAL_AUTO_UNLOAD_SECONDS] ?: 45).coerceIn(-1, 600),
             localMemoryLimitMb = (prefs[Keys.AI_LOCAL_MEMORY_LIMIT_MB] ?: 512).let { raw ->
                 if (raw <= 0) 0 else raw.coerceIn(256, 4096)
-            }
+            },
+            keyValueMode = com.example.model.AiKeyValueMode.fromRaw(prefs[Keys.AI_KEY_VALUE_MODE])
         )
     }
 
@@ -523,6 +525,7 @@ class SettingsDataStore(private val context: Context) {
             } else {
                 config.localMemoryLimitMb.coerceIn(256, 4096)
             }
+            prefs[Keys.AI_KEY_VALUE_MODE] = config.keyValueMode.name
         }
     }
 

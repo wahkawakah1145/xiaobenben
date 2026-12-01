@@ -332,8 +332,8 @@ class LedgerRepository(
                 id = id,
                 currencyCode = resolvedCurrency,
                 merchant = tx.merchant.trim().ifBlank { "未知商户" }.take(120),
-                channel = tx.channel.trim().ifBlank { "未知渠道" }.take(60),
-                category = tx.category.trim().ifBlank { "其他" }.take(40),
+                channel = tx.channel.trim().ifBlank { "未知渠道" }.take(96),
+                category = tx.category.trim().ifBlank { "其他" }.take(80),
                 cardLastFour = tx.cardLastFour?.trim()?.takeIf { it.isNotEmpty() }?.take(8),
                 rawNotification = compactText(tx.rawNotification, MAX_RAW_NOTIFICATION_LENGTH),
                 note = compactText(tx.note, MAX_NOTE_LENGTH),
@@ -381,7 +381,7 @@ class LedgerRepository(
         note: String?,
         occurredAtMillis: Long,
         confirmed: Boolean = true,
-        learnFormatTemplate: Boolean = true,
+        learnFormatTemplate: Boolean = false,
         tradeType: String? = null,
         productName: String? = null,
         tradeStatus: String? = null,
@@ -396,9 +396,9 @@ class LedgerRepository(
             val existing = dao.getTransactionById(txId)
                 ?: throw IllegalArgumentException("未找到对应的账单记录")
             val now = System.currentTimeMillis()
-            val cleanCategory = category.trim().ifBlank { "其他" }.take(40)
+            val cleanCategory = category.trim().ifBlank { "其他" }.take(80)
             val cleanMerchant = merchant.trim().ifBlank { "未知商户" }.take(120)
-            val cleanChannel = channel.trim().ifBlank { "未知渠道" }.take(60)
+            val cleanChannel = channel.trim().ifBlank { "未知渠道" }.take(96)
             val nextCustomFieldsJson = when {
                 customFields != null -> TransactionEntity.encodeCustomFieldsJson(sanitizeCustomFields(customFields))
                 else -> existing.customFieldsJson
@@ -1639,12 +1639,37 @@ class LedgerRepository(
 
             val now = System.currentTimeMillis()
             val updatedTx = if (syncTransactions) {
-                dao.renameTransactionCategory(cleanOld, cleanNew, now)
+                val allTxs = getAllTransactionsOnce()
+                val changed = allTxs.mapNotNull { tx ->
+                    val nextCategory = CategoryCatalog.replaceCategoryToken(tx.category, cleanOld, cleanNew)
+                    if (nextCategory != tx.category) {
+                        TransactionEntity.fromDomain(tx.copy(category = nextCategory, updatedAtMillis = now))
+                    } else {
+                        null
+                    }
+                }
+                if (changed.isNotEmpty()) {
+                    changed.chunked(300).forEach { dao.upsertTransactions(it) }
+                }
+                changed.size
             } else {
                 0
             }
             val updatedRules = if (syncRules) {
-                dao.renameRuleCategory(cleanOld, cleanNew, now)
+                val allRules = dao.getAllRulesOnce().map { it.toDomain() }
+                val changedRules = allRules.mapNotNull { rule ->
+                    if (rule.isIgnoreRule) return@mapNotNull null
+                    val nextCategory = CategoryCatalog.replaceCategoryToken(rule.defaultCategory, cleanOld, cleanNew)
+                    if (nextCategory != rule.defaultCategory) {
+                        ParsingRuleEntity.fromDomain(rule.copy(defaultCategory = nextCategory, updatedAtMillis = now))
+                    } else {
+                        null
+                    }
+                }
+                if (changedRules.isNotEmpty()) {
+                    dao.upsertRules(changedRules)
+                }
+                changedRules.size
             } else {
                 0
             }
@@ -1737,12 +1762,37 @@ class LedgerRepository(
             )
             val now = System.currentTimeMillis()
             val updatedTx = if (syncTransactions && cleanFallback != cleanTarget) {
-                dao.renameTransactionCategory(cleanTarget, cleanFallback, now)
+                val allTxs = getAllTransactionsOnce()
+                val changed = allTxs.mapNotNull { tx ->
+                    val nextCategory = CategoryCatalog.replaceCategoryToken(tx.category, cleanTarget, cleanFallback)
+                    if (nextCategory != tx.category) {
+                        TransactionEntity.fromDomain(tx.copy(category = nextCategory, updatedAtMillis = now))
+                    } else {
+                        null
+                    }
+                }
+                if (changed.isNotEmpty()) {
+                    changed.chunked(300).forEach { dao.upsertTransactions(it) }
+                }
+                changed.size
             } else {
                 0
             }
             val updatedRules = if (syncRules && cleanFallback != cleanTarget) {
-                dao.renameRuleCategory(cleanTarget, cleanFallback, now)
+                val allRules = dao.getAllRulesOnce().map { it.toDomain() }
+                val changedRules = allRules.mapNotNull { rule ->
+                    if (rule.isIgnoreRule) return@mapNotNull null
+                    val nextCategory = CategoryCatalog.replaceCategoryToken(rule.defaultCategory, cleanTarget, cleanFallback)
+                    if (nextCategory != rule.defaultCategory) {
+                        ParsingRuleEntity.fromDomain(rule.copy(defaultCategory = nextCategory, updatedAtMillis = now))
+                    } else {
+                        null
+                    }
+                }
+                if (changedRules.isNotEmpty()) {
+                    dao.upsertRules(changedRules)
+                }
+                changedRules.size
             } else {
                 0
             }

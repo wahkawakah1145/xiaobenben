@@ -295,6 +295,7 @@ fun LinkedTransactionsDialog(
         var extTxNo: String? = tx.transactionNo
         var extMerchantOrderNo: String? = tx.merchantOrderNo
         var extCustomFields: Map<String, String> = tx.customFields
+        var learnTemplate = false
         TransactionEditorDialog(
             initialTransaction = tx,
             defaultCurrencyCode = baseCode,
@@ -312,6 +313,7 @@ fun LinkedTransactionsDialog(
                 extMerchantOrderNo = mno
             },
             onSaveCustomFields = { extCustomFields = it },
+            onSetLearnTemplate = { learnTemplate = it },
             onSave = { amountCents, currencyCode, type, category, merchant, channel, cardLastFour, note, occurredAtMillis ->
                 viewModel.updateTransaction(
                     txId = tx.id,
@@ -325,6 +327,7 @@ fun LinkedTransactionsDialog(
                     note = note,
                     occurredAtMillis = occurredAtMillis,
                     confirmed = true,
+                    learnFormatTemplate = learnTemplate,
                     tradeType = extTradeType,
                     productName = extProductName,
                     tradeStatus = extTradeStatus,

@@ -41,6 +41,7 @@ class LedgerApplication : Application() {
         LocalGgufRuntimeManager.releaseModelIfIdle(force = aggressive)
         if (aggressive) {
             LocalGgufRuntimeManager.trimMetadataCache()
+            com.example.data.AiSchemaConfigManager.clearCache()
         }
         AppHttpClient.trimIdleResources()
         runCatching {

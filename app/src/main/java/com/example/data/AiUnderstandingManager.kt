@@ -535,6 +535,7 @@ class AiUnderstandingManager {
             }
             AiProviderMode.ONLINE_API -> {
                 parseWithOnlineApi(
+                    context = context,
                     config = config,
                     packageName = packageName,
                     title = title,
@@ -638,6 +639,16 @@ class AiUnderstandingManager {
             return@withContext Result.failure(IllegalArgumentException("请输入对话内容"))
         }
         val selectedRules = resolveSelectedRules(config, availableRules)
+        val effectiveSchema = AiSchemaConfigManager.loadEffectiveConfig(
+            context = context.applicationContext,
+            fallbackMode = config.keyValueMode
+        ).let { loaded ->
+            if (!loaded.loadedFromUserExternalOverride && loaded.keyValueMode != config.keyValueMode) {
+                loaded.copy(keyValueMode = config.keyValueMode)
+            } else {
+                loaded
+            }
+        }
         val systemPrompt = if (useLedgerSystemPrompt) {
             buildEffectiveSystemPrompt(
                 config = config,
@@ -646,7 +657,8 @@ class AiUnderstandingManager {
                 activeChannels = activeChannels,
                 billFieldsConfig = billFieldsConfig,
                 categoryParentMap = categoryParentMap,
-                channelParentMap = channelParentMap
+                channelParentMap = channelParentMap,
+                schemaConfig = effectiveSchema
             )
         } else {
             "You are a concise, accurate assistant. Reply directly in the user's language."
@@ -843,6 +855,16 @@ class AiUnderstandingManager {
 
         // 1. Real on-device llama.cpp inference path whenever a .gguf model weight is installed
         val ggufFile = LocalGgufRuntimeManager.findPrimaryGgufFile(dir)
+        val effectiveSchema = AiSchemaConfigManager.loadEffectiveConfig(
+            context = context.applicationContext,
+            fallbackMode = aiConfig.keyValueMode
+        ).let { loaded ->
+            if (!loaded.loadedFromUserExternalOverride && loaded.keyValueMode != aiConfig.keyValueMode) {
+                loaded.copy(keyValueMode = aiConfig.keyValueMode)
+            } else {
+                loaded
+            }
+        }
         var ggufFallbackNote = ""
         if (ggufFile != null) {
             val effectiveConfig = aiConfig.copy(
@@ -856,7 +878,8 @@ class AiUnderstandingManager {
                 activeChannels = activeChannels,
                 billFieldsConfig = billFieldsConfig,
                 categoryParentMap = categoryParentMap,
-                channelParentMap = channelParentMap
+                channelParentMap = channelParentMap,
+                schemaConfig = effectiveSchema
             )
             val userPrompt = buildString {
                 append("App:").append(packageName.ifBlank { "unknown" }).append('\n')
@@ -896,7 +919,8 @@ class AiUnderstandingManager {
                                 activeChannels = activeChannels,
                                 channelParentMap = channelParentMap,
                                 collapseChannelToParent = collapseChannelToParent,
-                                reasoning = "端侧 GGUF [$modelTag · $speedLabel]$ruleSuffix"
+                                reasoning = "端侧 GGUF [$modelTag · $speedLabel]$ruleSuffix",
+                                schemaConfig = effectiveSchema
                             )
                         )
                     } else if (!isFinancial && !bypassAmountUnitGate) {
@@ -1014,54 +1038,70 @@ class AiUnderstandingManager {
         )
     }
 
-    private fun buildParsedResultFromAiJson(
+    internal fun buildParsedResultFromAiJson(
         parsedJson: JSONObject,
         amountYuan: Double,
         packageName: String,
         title: String,
         content: String,
-        selectedRules: List<CustomParsingRule>,
-        activeChannels: List<String>,
-        channelParentMap: Map<String, String>,
-        collapseChannelToParent: Boolean,
-        reasoning: String
+        selectedRules: List<CustomParsingRule> = emptyList(),
+        activeChannels: List<String> = com.example.model.ChannelCatalog.defaultChannels,
+        channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap,
+        collapseChannelToParent: Boolean = true,
+        reasoning: String = "AI 理解",
+        schemaConfig: AiSchemaConfig = AiSchemaConfig()
     ): ParsedNotificationResult {
-        val currency = CurrencyCatalog.resolve(parsedJson.optString("currency", "CNY")).code
+        val rawCurrency = parsedJson.optString("currency", schemaConfig.currencyDefaultIfMissing)
+            .trim()
+            .takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+            ?: schemaConfig.currencyDefaultIfMissing
+        val currency = CurrencyCatalog.resolve(rawCurrency).code
         val rawAiType = TransactionType.fromRaw(parsedJson.optString("type", "EXPENSE"))
         val txType = if (ChinaNotificationParser.isSelfTransferOrWithdraw("$title $content")) {
             TransactionType.TRANSFER
         } else {
             rawAiType
         }
-        val category = parsedJson.optString("category")
-            .trim()
+        val rawCategoryTokens = AiSchemaConfigManager.extractFlexibleFieldTokens(
+            json = parsedJson,
+            key = "category",
+            splitAsCategory = true
+        )
+        val category = AiSchemaConfigManager.applyCategoryCardinality(rawCategoryTokens, schemaConfig)
             .ifBlank { ChinaNotificationParser.inferCategory("", "$title $content", txType) }
-            .take(40)
-        val rawAiChannel = parsedJson.optString("channel")
-            .trim()
-            .takeIf { it.isNotBlank() && it != "null" && ChinaNotificationParser.isConcreteChannelName(it) }
-            ?.take(40)
-            ?: ChinaNotificationParser.resolveChannelFromRules(packageName, "$title\n$content", selectedRules, content.trim())
-            ?: ChinaNotificationParser.detectChannel(packageName, "$title $content", activeChannels)
-                .takeIf { ChinaNotificationParser.isConcreteChannelName(it) }
-            ?: ChinaPaymentCatalog.watchedPackageMap[packageName]?.name
-            ?: "未知渠道"
+            .take(80)
+
+        val rawChannelTokens = AiSchemaConfigManager.extractFlexibleFieldTokens(
+            json = parsedJson,
+            key = "channel",
+            splitAsCategory = false
+        ).filter { ChinaNotificationParser.isConcreteChannelName(it) }
+        val aiChannelJoined = AiSchemaConfigManager.applyChannelCardinality(rawChannelTokens, schemaConfig)
+        val rawAiChannel = aiChannelJoined.ifBlank {
+            ChinaNotificationParser.resolveChannelFromRules(packageName, "$title\n$content", selectedRules, content.trim())
+                ?: ChinaNotificationParser.detectChannel(packageName, "$title $content", activeChannels)
+                    .takeIf { ChinaNotificationParser.isConcreteChannelName(it) }
+                ?: ChinaPaymentCatalog.watchedPackageMap[packageName]?.name
+                ?: "未知渠道"
+        }
         val channel = com.example.model.ChannelCatalog.normalizeRecognizedChannel(
             rawChannel = rawAiChannel,
             parentMap = channelParentMap,
-            collapseToParent = collapseChannelToParent
+            collapseToParent = collapseChannelToParent,
+            preferredSeparator = schemaConfig.multiValueDelimiter
         )
+        val primaryChannelForMerchant = com.example.model.ChannelSplitter.splitChannels(channel).firstOrNull() ?: channel
         val merchant = parsedJson.optString("merchant")
             .trim()
-            .takeIf { it.isNotBlank() && it != "null" }
-            ?.take(80)
-            ?: "${channel}${txType.label}"
+            .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+            ?.take(schemaConfig.merchantMaxLength)
+            ?: "${primaryChannelForMerchant}${txType.label}"
         val cardLastFour = parsedJson.optString("cardLastFour")
             .trim()
             .takeIf { it.length == 4 && it.all(Char::isDigit) }
         val aiTimeText = parsedJson.optString("occurredTime")
             .trim()
-            .takeIf { it.isNotBlank() && it != "null" }
+            .takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
         val occurredAtMillis = aiTimeText?.let { ChinaNotificationParser.extractOccurredAtMillis(it) }
             ?: ChinaNotificationParser.extractOccurredAtMillis("$title\n$content")
         val confidence = parsedJson.optDouble("confidence", 0.92).toFloat().coerceIn(0.5f, 1.0f)
@@ -1071,8 +1111,23 @@ class AiUnderstandingManager {
                 val keys = obj.keys()
                 while (keys.hasNext()) {
                     val k = keys.next().trim().take(40)
-                    val v = obj.optString(k).trim().take(160)
-                    if (k.isNotEmpty() && v.isNotEmpty() && v != "null") {
+                    val rawVal = obj.opt(k)
+                    val v = if (rawVal is JSONArray) {
+                        val items = buildList {
+                            for (idx in 0 until rawVal.length()) {
+                                val s = rawVal.optString(idx).trim()
+                                if (s.isNotEmpty() && !s.equals("null", ignoreCase = true)) add(s)
+                            }
+                        }
+                        if (schemaConfig.joinArrayCustomFields) {
+                            items.distinct().joinToString(schemaConfig.multiValueDelimiter)
+                        } else {
+                            items.firstOrNull().orEmpty()
+                        }
+                    } else {
+                        obj.optString(k).trim()
+                    }.take(160)
+                    if (k.isNotEmpty() && v.isNotEmpty() && !v.equals("null", ignoreCase = true)) {
                         put(k, v)
                     }
                 }
@@ -1110,7 +1165,9 @@ class AiUnderstandingManager {
         categoryParentMap: Map<String, String> = emptyMap(),
         channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap,
         collapseChannelToParent: Boolean = true,
-        bypassAmountUnitGate: Boolean = false
+        bypassAmountUnitGate: Boolean = false,
+        context: Context? = null,
+        schemaConfig: AiSchemaConfig? = null
     ): Result<ParsedNotificationResult> = withContext(Dispatchers.IO) {
         val rawEndpoint = config.apiBaseUrl.trim()
         val apiKey = config.apiKey.trim()
@@ -1125,6 +1182,17 @@ class AiUnderstandingManager {
             )
         }
 
+        val effectiveSchema = schemaConfig ?: AiSchemaConfigManager.loadEffectiveConfig(
+            context = context?.applicationContext,
+            fallbackMode = config.keyValueMode
+        ).let { loaded ->
+            if (!loaded.loadedFromUserExternalOverride && loaded.keyValueMode != config.keyValueMode) {
+                loaded.copy(keyValueMode = config.keyValueMode)
+            } else {
+                loaded
+            }
+        }
+
         val chatUrl = normalizeChatCompletionsUrl(rawEndpoint)
         val systemPrompt = buildEffectiveSystemPrompt(
             config = config,
@@ -1133,7 +1201,8 @@ class AiUnderstandingManager {
             activeChannels = activeChannels,
             billFieldsConfig = billFieldsConfig,
             categoryParentMap = categoryParentMap,
-            channelParentMap = channelParentMap
+            channelParentMap = channelParentMap,
+            schemaConfig = effectiveSchema
         )
 
         val userPrompt = buildString {
@@ -1199,77 +1268,19 @@ class AiUnderstandingManager {
                 return@withContext Result.failure(IllegalStateException("AI 判定非有效动账通知或未识别到有效金额"))
             }
 
-            val currency = CurrencyCatalog.resolve(parsedJson.optString("currency", "CNY")).code
-            val rawAiType = TransactionType.fromRaw(parsedJson.optString("type", "EXPENSE"))
-            val txType = if (ChinaNotificationParser.isSelfTransferOrWithdraw("$title $content")) {
-                TransactionType.TRANSFER
-            } else {
-                rawAiType
-            }
-            val category = parsedJson.optString("category")
-                .trim()
-                .ifBlank { ChinaNotificationParser.inferCategory("", "$title $content", txType) }
-                .take(40)
-            val rawAiChannel = parsedJson.optString("channel")
-                .trim()
-                .takeIf { it.isNotBlank() && it != "null" && ChinaNotificationParser.isConcreteChannelName(it) }
-                ?.take(40)
-                ?: ChinaNotificationParser.resolveChannelFromRules(packageName, "$title\n$content", selectedRules, content.trim())
-                ?: ChinaNotificationParser.detectChannel(packageName, "$title $content", activeChannels)
-                    .takeIf { ChinaNotificationParser.isConcreteChannelName(it) }
-                ?: ChinaPaymentCatalog.watchedPackageMap[packageName]?.name
-                ?: "未知渠道"
-            val channel = com.example.model.ChannelCatalog.normalizeRecognizedChannel(
-                rawChannel = rawAiChannel,
-                parentMap = channelParentMap,
-                collapseToParent = collapseChannelToParent
-            )
-            val merchant = parsedJson.optString("merchant")
-                .trim()
-                .takeIf { it.isNotBlank() && it != "null" }
-                ?.take(80)
-                ?: "${channel}${txType.label}"
-            val cardLastFour = parsedJson.optString("cardLastFour")
-                .trim()
-                .takeIf { it.length == 4 && it.all(Char::isDigit) }
-            val aiTimeText = parsedJson.optString("occurredTime")
-                .trim()
-                .takeIf { it.isNotBlank() && it != "null" }
-            val occurredAtMillis = aiTimeText?.let { ChinaNotificationParser.extractOccurredAtMillis(it) }
-                ?: ChinaNotificationParser.extractOccurredAtMillis("$title\n$content")
-            val confidence = parsedJson.optDouble("confidence", 0.92).toFloat().coerceIn(0.5f, 1.0f)
-            val customFields = buildMap<String, String> {
-                val obj = parsedJson.optJSONObject("customFields")
-                if (obj != null) {
-                    val keys = obj.keys()
-                    while (keys.hasNext()) {
-                        val k = keys.next().trim().take(40)
-                        val v = obj.optString(k).trim().take(160)
-                        if (k.isNotEmpty() && v.isNotEmpty() && v != "null") {
-                            put(k, v)
-                        }
-                    }
-                }
-            }
-
             Result.success(
-                ParsedNotificationResult(
-                    isFinancialTransaction = true,
-                    amountCents = (amountYuan * 100.0).roundToLong().coerceAtLeast(1L),
-                    currencyCode = currency,
-                    type = txType,
-                    category = category,
-                    merchant = merchant,
-                    channel = channel,
-                    cardLastFour = cardLastFour,
-                    sourceApp = ChinaPaymentCatalog.resolveSourceApp(packageName, "$title $content"),
-                    parseMethod = ParseMethod.LOCAL_NLP,
-                    confidence = confidence,
+                buildParsedResultFromAiJson(
+                    parsedJson = parsedJson,
+                    amountYuan = amountYuan,
+                    packageName = packageName,
+                    title = title,
+                    content = content,
+                    selectedRules = selectedRules,
+                    activeChannels = activeChannels,
+                    channelParentMap = channelParentMap,
+                    collapseChannelToParent = collapseChannelToParent,
                     reasoning = "在线 AI [$modelName] 理解",
-                    needsInquiry = false,
-                    inquiryReason = "",
-                    occurredAtMillis = occurredAtMillis,
-                    customFields = customFields
+                    schemaConfig = effectiveSchema
                 )
             )
         } catch (e: CancellationException) {
@@ -1478,7 +1489,8 @@ class AiUnderstandingManager {
             channels: List<String> = com.example.model.ChannelCatalog.defaultChannels,
             billFieldsConfig: List<com.example.model.BillFieldConfig> = com.example.model.BillFieldCatalog.defaultFields,
             categoryParentMap: Map<String, String> = emptyMap(),
-            channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap
+            channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap,
+            schemaConfig: AiSchemaConfig? = AiSchemaConfig(keyValueMode = com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE)
         ): String {
             val categoryUnion = categories
                 .map { it.trim() }
@@ -1524,17 +1536,21 @@ class AiUnderstandingManager {
                 if (customOptionalFields.isNotEmpty()) {
                     val fieldDesc = customOptionalFields.joinToString(", ") { "${it.label}(${it.id})" }
                     appendLine("$nextIdx. customFields: extract $fieldDesc if present, else null.")
+                    nextIdx += 1
+                }
+                if (schemaConfig != null) {
+                    appendLine(AiSchemaConfigManager.buildPromptCardinalityRule(schemaConfig, nextIdx))
                 }
             }.trimEnd()
             return buildString {
                 appendLine("Parse Chinese payment/bill text into ONE JSON line (no markdown):")
                 appendLine("""{"isFinancial":bool,"amount":number,"currency":"ISO4217","type":"EXPENSE|INCOME|TRANSFER","category":"$categoryUnion","merchant":"name","channel":"$channelUnion","cardLastFour":"4digits|null","occurredTime":"yyyy-MM-dd HH:mm:ss|null","confidence":0..1$customFieldsSchema}""")
                 appendLine("Rules:")
-                appendLine("1. Non-bill (OTP/delivery/login/ads) -> isFinancial=false; never invent amounts.")
-                appendLine("2. Strict unit: require currency unit near amount (¥/$/€/£/元/人民币/新加坡元/CNY/USD/SGD); bare numbers ([3条]/10086/GB/OTP) -> isFinancial=false.")
-                appendLine("3. Multi-amount: pick ONLY primary spend/receive amount+currency; ignore frozen/balance/discount (spend 10.49 SGD, frozen 55.50 CNY->10.49 SGD).")
-                appendLine("4. Transfer (零钱提现/余额提现/充值/零钱通/余额宝/本人转账/信用卡还款) -> type=\"TRANSFER\", category=\"不计收支\".")
-                appendLine("5. Refund (退款/冲正) -> type=\"INCOME\", category=\"退款返现\"; pay->EXPENSE, receive->INCOME.")
+                appendLine("1. Non-bill (OTP/login/ads)->isFinancial=false; never invent amounts.")
+                appendLine("2. Strict unit: need currency unit near amount (¥/$/€/元/人民币/CNY/USD/SGD); bare numbers ([3条]/10086/GB)->isFinancial=false.")
+                appendLine("3. Multi-amount: pick primary spend/receive amount+currency; ignore frozen/balance/discount.")
+                appendLine("4. Transfer (零钱提现/充值/零钱通/余额宝/本人转账/信用卡还款)->type=\"TRANSFER\",category=\"不计收支\".")
+                appendLine("5. Refund (退款/冲正)->INCOME+退款返现; pay->EXPENSE,receive->INCOME.")
                 append("6. Channel map: $channelAttributionSummary.")
                 if (extraRules.isNotBlank()) {
                     appendLine()
@@ -1575,7 +1591,24 @@ class AiUnderstandingManager {
                     channels = activeChannels,
                     billFieldsConfig = billFieldsConfig,
                     categoryParentMap = categoryParentMap,
-                    channelParentMap = channelParentMap
+                    channelParentMap = channelParentMap,
+                    schemaConfig = AiSchemaConfig(keyValueMode = com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE)
+                ).trim() ||
+                trimmed == buildDefaultSystemPrompt(
+                    categories = activeCategories,
+                    channels = activeChannels,
+                    billFieldsConfig = billFieldsConfig,
+                    categoryParentMap = categoryParentMap,
+                    channelParentMap = channelParentMap,
+                    schemaConfig = AiSchemaConfig(keyValueMode = com.example.model.AiKeyValueMode.ONE_TO_MANY)
+                ).trim() ||
+                trimmed == buildDefaultSystemPrompt(
+                    categories = activeCategories,
+                    channels = activeChannels,
+                    billFieldsConfig = billFieldsConfig,
+                    categoryParentMap = categoryParentMap,
+                    channelParentMap = channelParentMap,
+                    schemaConfig = null
                 ).trim()
             ) {
                 return true
@@ -1800,23 +1833,33 @@ class AiUnderstandingManager {
             activeChannels: List<String> = com.example.model.ChannelCatalog.defaultChannels,
             billFieldsConfig: List<com.example.model.BillFieldConfig> = com.example.model.BillFieldCatalog.defaultFields,
             categoryParentMap: Map<String, String> = emptyMap(),
-            channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap
+            channelParentMap: Map<String, String> = com.example.model.ChannelCatalog.defaultChannelParentMap,
+            schemaConfig: AiSchemaConfig? = null
         ): String {
+            val effectiveSchema = schemaConfig ?: AiSchemaConfig(keyValueMode = config.keyValueMode)
             val defaultPrompt = buildDefaultSystemPrompt(
                 categories = activeCategories,
                 channels = activeChannels,
                 billFieldsConfig = billFieldsConfig,
                 categoryParentMap = categoryParentMap,
-                channelParentMap = channelParentMap
+                channelParentMap = channelParentMap,
+                schemaConfig = effectiveSchema
             )
-            val basePrompt = sanitizeStoredCustomPrompt(
+            val sanitizedCustom = sanitizeStoredCustomPrompt(
                 raw = config.customSystemPrompt,
                 activeCategories = activeCategories,
                 activeChannels = activeChannels,
                 billFieldsConfig = billFieldsConfig,
                 categoryParentMap = categoryParentMap,
                 channelParentMap = channelParentMap
-            ).ifBlank { defaultPrompt }
+            )
+            val basePrompt = if (sanitizedCustom.isBlank()) {
+                defaultPrompt
+            } else if (!sanitizedCustom.contains("KV mode", ignoreCase = true)) {
+                "$sanitizedCustom\n${AiSchemaConfigManager.buildPromptCardinalityRule(effectiveSchema, 1)}"
+            } else {
+                sanitizedCustom
+            }
             val rulesBlock = formatRulesPromptBlock(selectedRules)
             return if (rulesBlock.isBlank()) {
                 basePrompt

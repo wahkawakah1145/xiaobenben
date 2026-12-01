@@ -814,6 +814,7 @@ fun SmartDeduplicationScreen(
         var extTxNo: String? = tx.transactionNo
         var extMerchantOrderNo: String? = tx.merchantOrderNo
         var extCustomFields: Map<String, String> = tx.customFields
+        var learnTemplate = false
         TransactionEditorDialog(
             initialTransaction = tx,
             defaultCurrencyCode = effectiveSettings.baseCurrencyCode,
@@ -832,6 +833,7 @@ fun SmartDeduplicationScreen(
                 extMerchantOrderNo = mno
             },
             onSaveCustomFields = { extCustomFields = it },
+            onSetLearnTemplate = { learnTemplate = it },
             onSave = { amountCents, currencyCode, type, category, merchant, channel, tail, note, occurredAtMillis ->
                 viewModel.updateTransaction(
                     txId = tx.id,
@@ -845,6 +847,7 @@ fun SmartDeduplicationScreen(
                     note = note,
                     occurredAtMillis = occurredAtMillis,
                     confirmed = true,
+                    learnFormatTemplate = learnTemplate,
                     tradeType = extTradeType,
                     productName = extProductName,
                     tradeStatus = extTradeStatus,

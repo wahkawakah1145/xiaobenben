@@ -577,7 +577,7 @@ class LedgerViewModel(
         note: String?,
         occurredAtMillis: Long,
         confirmed: Boolean = true,
-        learnFormatTemplate: Boolean = true,
+        learnFormatTemplate: Boolean = false,
         tradeType: String? = null,
         productName: String? = null,
         tradeStatus: String? = null,
@@ -2229,6 +2229,105 @@ class LedgerViewModel(
         viewModelScope.launch {
             repository.saveAiConfig(config)
                 .onFailure { _actionMessage.value = "保存 AI 配置失败" }
+        }
+    }
+
+    private val _aiSchemaConfigState = MutableStateFlow(com.example.data.AiSchemaConfig())
+    val aiSchemaConfigState: StateFlow<com.example.data.AiSchemaConfig> = _aiSchemaConfigState.asStateFlow()
+
+    fun reloadAiSchemaConfig(context: android.content.Context, showToast: Boolean = false) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val curAi = repository.getAiConfigOnce()
+            val loaded = com.example.data.AiSchemaConfigManager.loadEffectiveConfig(
+                context = context.applicationContext,
+                fallbackMode = curAi.keyValueMode,
+                forceReload = true
+            )
+            _aiSchemaConfigState.value = loaded
+            if (loaded.keyValueMode != curAi.keyValueMode) {
+                repository.saveAiConfig(curAi.copy(keyValueMode = loaded.keyValueMode))
+            }
+            if (showToast) {
+                val srcHint = if (loaded.loadedFromUserExternalOverride) "外部 Android/xiaobenben 覆盖配置" else "xiaobenben 配置文件"
+                _actionMessage.value = "已重载 $srcHint（${loaded.keyValueMode.label}）"
+            }
+        }
+    }
+
+    fun setAiKeyValueMode(context: android.content.Context, mode: com.example.model.AiKeyValueMode) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val curAi = repository.getAiConfigOnce()
+            repository.saveAiConfig(curAi.copy(keyValueMode = mode))
+            com.example.data.AiSchemaConfigManager.updateKeyValueModeInFile(context.applicationContext, mode)
+            val loaded = com.example.data.AiSchemaConfigManager.loadEffectiveConfig(
+                context = context.applicationContext,
+                fallbackMode = mode,
+                forceReload = true
+            )
+            _aiSchemaConfigState.value = loaded.copy(keyValueMode = mode)
+            _actionMessage.value = "已切换大模型输出模式：${mode.label}（已同步至配置文件）"
+        }
+    }
+
+    fun resetAiSchemaConfig(context: android.content.Context) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val curAi = repository.getAiConfigOnce()
+            com.example.data.AiSchemaConfigManager.resetDefaultConfigFile(
+                context = context.applicationContext,
+                mode = curAi.keyValueMode
+            )
+            val loaded = com.example.data.AiSchemaConfigManager.loadEffectiveConfig(
+                context = context.applicationContext,
+                fallbackMode = curAi.keyValueMode,
+                forceReload = true
+            )
+            _aiSchemaConfigState.value = loaded
+            _actionMessage.value = "已恢复默认 AI 键值配置文件（含完整注释）"
+        }
+    }
+
+    fun exportAiSchemaConfig(context: android.content.Context, uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val curAi = repository.getAiConfigOnce()
+                val file = com.example.data.AiSchemaConfigManager.ensureDefaultConfigFile(
+                    context.applicationContext,
+                    curAi.keyValueMode
+                )
+                val text = if (file.exists() && file.canRead()) {
+                    file.readText(Charsets.UTF_8)
+                } else {
+                    com.example.data.AiSchemaConfigManager.generateDefaultConfigJsonc(curAi.keyValueMode)
+                }
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(text.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                } ?: throw IllegalStateException("无法写入目标文件")
+            }.onSuccess {
+                _actionMessage.value = "已导出带注释的 AI 配置文件（ai_schema_config.jsonc）"
+            }.onFailure { err ->
+                _actionMessage.value = "导出配置文件失败：${err.localizedMessage ?: "未知错误"}"
+            }
+        }
+    }
+
+    fun importAiSchemaConfig(context: android.content.Context, uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val raw = context.contentResolver.openInputStream(uri)?.use { input ->
+                    input.bufferedReader(Charsets.UTF_8).readText()
+                } ?: throw IllegalStateException("无法读取所选配置文件")
+                com.example.data.AiSchemaConfigManager.importConfigText(context.applicationContext, raw).getOrThrow()
+            }.onSuccess { parsed ->
+                _aiSchemaConfigState.value = parsed
+                val curAi = repository.getAiConfigOnce()
+                if (parsed.keyValueMode != curAi.keyValueMode) {
+                    repository.saveAiConfig(curAi.copy(keyValueMode = parsed.keyValueMode))
+                }
+                _actionMessage.value = "已导入并生效 AI 配置文件（${parsed.keyValueMode.label}）"
+            }.onFailure { err ->
+                _actionMessage.value = "配置文件校验失败：${err.localizedMessage ?: "JSON 语法有误"}"
+            }
         }
     }
 

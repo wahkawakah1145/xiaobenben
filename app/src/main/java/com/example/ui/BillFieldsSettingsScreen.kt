@@ -47,9 +47,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.BillFieldCatalog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.BillFieldConfig
 import com.example.model.BudgetSettings
+import com.example.model.FeatureTipsCatalog
 import com.example.ui.components.DraggableHierarchyColumn
+import com.example.ui.components.FeatureTipBanner
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ExpenseCoral
 import com.example.viewmodel.LedgerViewModel
@@ -60,6 +63,7 @@ fun BillFieldsSettingsScreen(
     viewModel: LedgerViewModel,
     modifier: Modifier = Modifier
 ) {
+    val appearance by viewModel.appearanceState.collectAsStateWithLifecycle()
     val fields = remember(settings.billFieldsConfig) {
         BillFieldCatalog.normalizeFields(settings.billFieldsConfig)
     }
@@ -110,13 +114,11 @@ fun BillFieldsSettingsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = settingsHighlightedText(
-                                    "长按条目上下拖动可调整账单详情与编辑页各大项顺序；可选信息支持自定义新增、折叠进「更多账单信息」，并自动同步 AI 提示词与全局搜索。",
-                                    ROUTE_SETTINGS_BILL_FIELDS
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            FeatureTipBanner(
+                                tipId = FeatureTipsCatalog.BILL_FIELDS_ORDER,
+                                text = "长按条目上下拖动可调整账单详情与编辑页各大项顺序；可选信息支持自定义新增、折叠进「更多账单信息」，并自动同步 AI 提示词与全局搜索。",
+                                appearance = appearance,
+                                onDismiss = { viewModel.dismissFeatureTip(it) }
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

@@ -55,8 +55,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.LocalBackupManager
 import com.example.model.BudgetSettings
+import com.example.model.FeatureTipsCatalog
 import com.example.service.BackupReminderScheduler
 import com.example.service.NotificationBridge
+import com.example.ui.components.FeatureTipBanner
 import com.example.ui.components.formatDateTimeFull
 import com.example.ui.theme.ExpenseCoral
 import com.example.ui.theme.IncomeJade
@@ -74,6 +76,7 @@ fun LocalBackupScreen(
 ) {
     val context = LocalContext.current
     val backupState by viewModel.localBackupActionState.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearanceState.collectAsStateWithLifecycle()
     val txState by viewModel.transactionsState.collectAsStateWithLifecycle()
     val rulesState by viewModel.rulesState.collectAsStateWithLifecycle()
     val books by viewModel.booksState.collectAsStateWithLifecycle()
@@ -180,12 +183,15 @@ fun LocalBackupScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = settingsHighlightedText(
-                                    "当前账本共有 $txCount 笔账单、$ruleCount 条识别规则。导出为 AES-256-GCM 加密的 ZIP 备份包（可选自定义密码），恢复时自动兼容旧版明文 JSON 备份并智能去重合并。",
-                                    ROUTE_SETTINGS_LOCAL_BACKUP
-                                ),
+                                text = settingsHighlightedText("当前账本共有 $txCount 笔账单、$ruleCount 条识别规则。", ROUTE_SETTINGS_LOCAL_BACKUP),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FeatureTipBanner(
+                                tipId = FeatureTipsCatalog.LOCAL_BACKUP_ENCRYPTION,
+                                text = "导出为 AES-256-GCM 加密的 ZIP 备份包（可选自定义密码），恢复时自动兼容旧版明文 JSON 备份并智能去重合并。",
+                                appearance = appearance,
+                                onDismiss = { viewModel.dismissFeatureTip(it) }
                             )
 
                             val lastBackupText = if (settings.lastLocalBackupMillis > 0L) {

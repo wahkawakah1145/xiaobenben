@@ -2,6 +2,7 @@ package com.example.parser
 
 import com.example.data.CurrencyExchangeManager
 import com.example.model.AnalyticsGranularity
+import com.example.model.CategorySplitter
 import com.example.model.ChannelSplitter
 import com.example.model.CurrencyCatalog
 import com.example.model.LedgerTransaction
@@ -87,10 +88,14 @@ object LocalSpendingAnalyzer {
         val totalExpense = expenses.sumOf { toBase(it) }
         val totalIncome = incomes.sumOf { toBase(it) }
 
-        val topCategory = expenses
-            .groupBy { it.category }
-            .mapValues { (_, list) -> list.sumOf { toBase(it) } }
-            .maxByOrNull { it.value }
+        val categorySums = LinkedHashMap<String, Long>()
+        expenses.forEach { tx ->
+            val cents = toBase(tx)
+            CategorySplitter.splitCategories(tx.category).forEach { subCat ->
+                categorySums[subCat] = (categorySums[subCat] ?: 0L) + cents
+            }
+        }
+        val topCategory = categorySums.maxByOrNull { it.value }
 
         val channelSums = LinkedHashMap<String, Long>()
         expenses.forEach { tx ->
@@ -210,16 +215,23 @@ object LocalSpendingAnalyzer {
 
         val foreignCount = transactions.count { !it.currencyCode.equals(baseCurrencyCode, ignoreCase = true) }
 
-        val topCategories = if (totalExpense > 0L) {
-            expenses
-                .groupBy { it.category }
-                .map { (cat, list) ->
-                    val cents = list.sumOf { toBase(it) }
+        val categoryMap = LinkedHashMap<String, Pair<Long, Int>>()
+        expenses.forEach { tx ->
+            val cents = toBase(tx)
+            CategorySplitter.splitCategories(tx.category).forEach { subCat ->
+                val prev = categoryMap[subCat]
+                categoryMap[subCat] = ((prev?.first ?: 0L) + cents) to ((prev?.second ?: 0) + 1)
+            }
+        }
+        val categorySumTotal = categoryMap.values.sumOf { it.first }
+        val topCategories = if (categorySumTotal > 0L) {
+            categoryMap.entries
+                .map { (cat, pair) ->
                     QuickAnalysisBreakdownItem(
                         label = cat,
-                        amountCents = cents,
-                        count = list.size,
-                        sharePercent = cents * 100.0 / totalExpense.toDouble()
+                        amountCents = pair.first,
+                        count = pair.second,
+                        sharePercent = pair.first * 100.0 / categorySumTotal.toDouble()
                     )
                 }
                 .sortedByDescending { it.amountCents }

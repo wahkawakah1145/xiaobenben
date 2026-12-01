@@ -1,5 +1,8 @@
 package com.example.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -61,9 +65,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.AiSchemaConfigManager
 import com.example.data.AiUnderstandingManager
 import com.example.model.AiConfig
+import com.example.model.AiKeyValueMode
 import com.example.model.AiProviderMode
+import com.example.model.FeatureTipsCatalog
+import com.example.ui.components.FeatureTipBanner
 import com.example.ui.components.formatCurrency
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ExpenseCoral
@@ -82,12 +90,33 @@ fun AiTuningAndTestScreen(
 ) {
     val context = LocalContext.current
     val aiConfig by viewModel.aiConfigState.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearanceState.collectAsStateWithLifecycle()
+    val schemaConfig by viewModel.aiSchemaConfigState.collectAsStateWithLifecycle()
     val runtimeStatus by viewModel.localLlmRuntimeStatus.collectAsStateWithLifecycle()
     val isPreloading by viewModel.localLlmPreloading.collectAsStateWithLifecycle()
     val chatMessages by viewModel.aiChatMessages.collectAsStateWithLifecycle()
     val isChatSending by viewModel.aiChatSending.collectAsStateWithLifecycle()
     val aiTestState by viewModel.aiTestState.collectAsStateWithLifecycle()
     val aiManager = remember { AiUnderstandingManager() }
+
+    LaunchedEffect(Unit) {
+        viewModel.reloadAiSchemaConfig(context, showToast = false)
+    }
+
+    val exportSchemaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.exportAiSchemaConfig(context, uri)
+        }
+    }
+    val importSchemaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            viewModel.importAiSchemaConfig(context, uri)
+        }
+    }
 
     var temperature by remember(aiConfig.temperature) { mutableFloatStateOf(aiConfig.temperature) }
     var topP by remember(aiConfig.topP) { mutableFloatStateOf(aiConfig.topP) }
@@ -301,6 +330,161 @@ fun AiTuningAndTestScreen(
                                         modifier = Modifier.testTag("ai_auto_unload_$sec")
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1.5 Key-Value Output Cardinality (1:1 / 1:n) & External JSONC Config File Card
+            item(key = "ai_schema_cardinality_card") {
+                val activePathHint = remember(context, schemaConfig.sourceFilePath) {
+                    if (schemaConfig.sourceFilePath.isNotBlank()) {
+                        val marker = "/Android/"
+                        val idx = schemaConfig.sourceFilePath.indexOf(marker)
+                        if (idx >= 0) schemaConfig.sourceFilePath.substring(idx + 1) else schemaConfig.sourceFilePath
+                    } else {
+                        AiSchemaConfigManager.displayPathHint(context)
+                    }
+                }
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_schema_cardinality_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("键值对输出模式（1:1 / 1:n）", style = MaterialTheme.typography.titleMedium)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (aiConfig.keyValueMode == AiKeyValueMode.ONE_TO_MANY) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
+                            ) {
+                                Text(
+                                    text = if (aiConfig.keyValueMode == AiKeyValueMode.ONE_TO_MANY) "1:n 组合" else "严格 1:1",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (aiConfig.keyValueMode == AiKeyValueMode.ONE_TO_MANY) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            AiKeyValueMode.entries.forEachIndexed { idx, mode ->
+                                SegmentedButton(
+                                    selected = aiConfig.keyValueMode == mode,
+                                    onClick = { viewModel.setAiKeyValueMode(context, mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = idx,
+                                        count = AiKeyValueMode.entries.size
+                                    ),
+                                    modifier = Modifier.testTag("ai_kv_mode_${mode.name.lowercase()}")
+                                ) {
+                                    Text(mode.label, maxLines = 1)
+                                }
+                            }
+                        }
+
+                        FeatureTipBanner(
+                            tipId = FeatureTipsCatalog.AI_SCHEMA_CONFIG_HINT,
+                            text = "「严格 1:1」要求每键仅输出单值（如 \"type\":\"INCOME\"）；「1:n 多值」支持渠道/分类多标签组合（如 \"channel\":\"微信支付|银行卡|招商银行\"）。细粒度参数与完整中文注释已保存至下方配置文件，可用文本编辑器直接修改后点击重载。",
+                            appearance = appearance,
+                            onDismiss = { viewModel.dismissFeatureTip(it) }
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_schema_config_path_box")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (schemaConfig.loadedFromUserExternalOverride) {
+                                        "当前生效配置（Android/xiaobenben 外部覆盖）"
+                                    } else {
+                                        "外部可编辑配置文件（JSONC 含详细注释）"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = activePathHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val policySummary = buildString {
+                                    append("分隔符 \"${schemaConfig.multiValueDelimiter}\"")
+                                    append(" · 渠道")
+                                    append(if (schemaConfig.isChannelMultiValueActive) "最多${schemaConfig.channelPolicy.maxItems}项" else "严格1:1")
+                                    append(" · 分类")
+                                    append(if (schemaConfig.isCategoryMultiValueActive) "最多${schemaConfig.categoryPolicy.maxItems}项" else "严格1:1")
+                                    if (schemaConfig.allowJsonArrayValues) append(" · 引导JSON数组")
+                                }
+                                Text(
+                                    text = policySummary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { viewModel.reloadAiSchemaConfig(context, showToast = true) },
+                                modifier = Modifier.testTag("ai_schema_reload_button")
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("重载配置")
+                            }
+                            OutlinedButton(
+                                onClick = { exportSchemaLauncher.launch(AiSchemaConfigManager.CONFIG_FILE_NAME) },
+                                modifier = Modifier.testTag("ai_schema_export_button")
+                            ) {
+                                Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("导出配置")
+                            }
+                            OutlinedButton(
+                                onClick = { importSchemaLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                modifier = Modifier.testTag("ai_schema_import_button")
+                            ) {
+                                Icon(AppIcons.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("导入配置")
+                            }
+                            TextButton(
+                                onClick = { viewModel.resetAiSchemaConfig(context) },
+                                modifier = Modifier.testTag("ai_schema_reset_button")
+                            ) {
+                                Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("恢复默认")
                             }
                         }
                     }
@@ -749,18 +933,12 @@ fun AiTuningAndTestScreen(
                             }
 
                             if (chatMessages.isEmpty()) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "发送任意消息以实测当前端侧 GGUF 模型或在线 API 的响应速度与输出质量。",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(14.dp)
-                                    )
-                                }
+                                FeatureTipBanner(
+                                    tipId = FeatureTipsCatalog.AI_TUNING_CHAT_HINT,
+                                    text = "发送任意消息以实测当前端侧 GGUF 模型或在线 API 的响应速度与输出质量。",
+                                    appearance = appearance,
+                                    onDismiss = { viewModel.dismissFeatureTip(it) }
+                                )
                             } else {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),

@@ -3536,6 +3536,274 @@ class ExampleRobolectricTest {
       repo.saveAiConfig(original)
     }
   }
+
+  @Test
+  fun `editing transaction does not update rule template by default unless explicitly opted in`() = kotlinx.coroutines.runBlocking<Unit> {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val repo = com.example.data.LedgerRepository(context)
+    val uniqueMerchant = "默认不更新模板测试商户_${System.currentTimeMillis()}"
+    val tx = com.example.model.LedgerTransaction(
+      amountCents = 2580L,
+      currencyCode = "CNY",
+      type = com.example.model.TransactionType.EXPENSE.name,
+      category = "餐饮美食",
+      merchant = uniqueMerchant,
+      channel = "支付宝",
+      sourceApp = com.example.model.SourceApp.ALIPAY.name,
+      rawNotification = "支付宝交易提醒\n你在${uniqueMerchant}消费人民币25.80元"
+    )
+    val txId = repo.addTransaction(tx).getOrThrow()
+    val rulesBefore = repo.getRulesOnce().size
+    try {
+      // Default updateTransaction must NOT create or modify any format template rule
+      val templateLearnedDefault = repo.updateTransaction(
+        txId = txId,
+        amountCents = 2580L,
+        currencyCode = "CNY",
+        type = com.example.model.TransactionType.EXPENSE,
+        category = "购物消费",
+        merchant = uniqueMerchant,
+        channel = "支付宝",
+        cardLastFour = null,
+        note = "仅改单笔分类",
+        occurredAtMillis = tx.occurredAtMillis
+      ).getOrThrow()
+      org.junit.Assert.assertFalse(
+        "Default bill edit must not learn/update rule templates",
+        templateLearnedDefault
+      )
+      assertEquals(rulesBefore, repo.getRulesOnce().size)
+
+      // Opt-in learnFormatTemplate = true still updates the template when explicitly requested
+      val templateLearnedOptIn = repo.updateTransaction(
+        txId = txId,
+        amountCents = 2580L,
+        currencyCode = "CNY",
+        type = com.example.model.TransactionType.EXPENSE,
+        category = "购物消费",
+        merchant = uniqueMerchant,
+        channel = "支付宝",
+        cardLastFour = null,
+        note = "主动同步模板",
+        occurredAtMillis = tx.occurredAtMillis,
+        learnFormatTemplate = true
+      ).getOrThrow()
+      org.junit.Assert.assertTrue(
+        "Explicit learnFormatTemplate=true should update template",
+        templateLearnedOptIn
+      )
+      org.junit.Assert.assertTrue(repo.getRulesOnce().size >= rulesBefore + 1)
+    } finally {
+      repo.deleteTransaction(txId)
+      repo.getRulesOnce()
+        .filter { it.merchantOverride == uniqueMerchant || it.keywordPattern.contains(uniqueMerchant) }
+        .forEach { repo.deleteParsingRule(it.id) }
+    }
+  }
+
+  @Test
+  fun `ai schema config jsonc strips comments preserves urls and supports 1to1 and 1ton modes`() = kotlinx.coroutines.runBlocking<Unit> {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.data.AiSchemaConfigManager.clearCache()
+
+    // 1. Default JSONC template is generated inside xiaobenben/ai_schema_config.jsonc with rich comments
+    val resetParsed = com.example.data.AiSchemaConfigManager.resetDefaultConfigFile(
+      context = context,
+      mode = com.example.model.AiKeyValueMode.ONE_TO_MANY
+    ).getOrThrow()
+    assertEquals(com.example.model.AiKeyValueMode.ONE_TO_MANY, resetParsed.keyValueMode)
+    val generated = com.example.data.AiSchemaConfigManager.resolveAppExternalConfigFile(context)
+    org.junit.Assert.assertTrue(generated.exists())
+    org.junit.Assert.assertTrue(generated.absolutePath.contains("xiaobenben"))
+    val rawText = generated.readText(Charsets.UTF_8)
+    org.junit.Assert.assertTrue(rawText.contains("//"))
+    org.junit.Assert.assertTrue(rawText.contains("\"ONE_TO_MANY\""))
+
+    val loaded = com.example.data.AiSchemaConfigManager.loadEffectiveConfig(
+      context = context,
+      fallbackMode = com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE,
+      forceReload = true
+    )
+    assertEquals(com.example.model.AiKeyValueMode.ONE_TO_MANY, loaded.keyValueMode)
+    org.junit.Assert.assertTrue(loaded.isChannelMultiValueActive)
+    org.junit.Assert.assertTrue(loaded.isCategoryMultiValueActive)
+    assertEquals("|", loaded.multiValueDelimiter)
+
+    // 2. Comment stripper preserves // inside quoted strings while removing // and /* */ comments
+    val customJsonc = """
+      // line comment
+      {
+        /* block comment
+           across lines */
+        "schemaVersion": 1,
+        "keyValueMode": "ONE_TO_MANY",
+        "multiValueDelimiter": "|",
+        "allowJsonArrayValues": true,
+        "fields": {
+          "channel": { "cardinality": "1:n", "maxItems": 4, "includeParentTag": true },
+          "category": { "cardinality": "1:n", "maxItems": 3 }
+        },
+        "extraPromptDirective": "Ref https://example.com/spec // keep inside string"
+      }
+    """.trimIndent()
+    val parsedCustom = com.example.data.AiSchemaConfigManager.parseJsonc(customJsonc).getOrThrow()
+    assertEquals(com.example.model.AiKeyValueMode.ONE_TO_MANY, parsedCustom.keyValueMode)
+    assertEquals(4, parsedCustom.channelPolicy.maxItems)
+    assertEquals(3, parsedCustom.categoryPolicy.maxItems)
+    org.junit.Assert.assertTrue(parsedCustom.extraPromptDirective.contains("https://example.com/spec"))
+
+    // 3. Switching back to STRICT_ONE_TO_ONE updates file in place and persists in DataStore
+    com.example.data.AiSchemaConfigManager.updateKeyValueModeInFile(
+      context = context,
+      mode = com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE
+    )
+    val reloadedStrict = com.example.data.AiSchemaConfigManager.loadEffectiveConfig(
+      context = context,
+      fallbackMode = com.example.model.AiKeyValueMode.ONE_TO_MANY,
+      forceReload = true
+    )
+    assertEquals(com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE, reloadedStrict.keyValueMode)
+    org.junit.Assert.assertFalse(reloadedStrict.isChannelMultiValueActive)
+
+    val repo = com.example.data.LedgerRepository(context)
+    val originalAi = repo.getAiConfigOnce()
+    try {
+      repo.saveAiConfig(originalAi.copy(keyValueMode = com.example.model.AiKeyValueMode.ONE_TO_MANY))
+      assertEquals(com.example.model.AiKeyValueMode.ONE_TO_MANY, repo.getAiConfigOnce().keyValueMode)
+    } finally {
+      repo.saveAiConfig(originalAi)
+    }
+  }
+
+  @Test
+  fun `ai json parser and ledger models support 1to1 strict and 1ton multi-channel multi-category`() {
+    val manager = com.example.data.AiUnderstandingManager()
+    val strictSchema = com.example.data.AiSchemaConfig(
+      keyValueMode = com.example.model.AiKeyValueMode.STRICT_ONE_TO_ONE
+    )
+    val multiSchema = com.example.data.AiSchemaConfig(
+      keyValueMode = com.example.model.AiKeyValueMode.ONE_TO_MANY,
+      multiValueDelimiter = "|"
+    )
+
+    // 1. Prompt cardinality rules clearly distinguish 1:1 vs 1:n
+    val strictPrompt = com.example.data.AiUnderstandingManager.buildDefaultSystemPrompt(schemaConfig = strictSchema)
+    val multiPrompt = com.example.data.AiUnderstandingManager.buildDefaultSystemPrompt(schemaConfig = multiSchema)
+    org.junit.Assert.assertTrue(strictPrompt.contains("KV mode 1:1"))
+    org.junit.Assert.assertTrue(multiPrompt.contains("KV mode 1:n"))
+    org.junit.Assert.assertTrue(multiPrompt.contains("微信支付|银行卡|招商银行"))
+
+    // 2. 1:n pipe-delimited channel & category JSON parses cleanly
+    val jsonPipe = org.json.JSONObject(
+      """{"isFinancial":true,"amount":68.50,"currency":"CNY","type":"EXPENSE","category":"餐饮美食|社交","merchant":"海底捞","channel":"微信支付|银行卡|招商银行","cardLastFour":"8821","confidence":0.95}"""
+    )
+    val parsedMulti = manager.buildParsedResultFromAiJson(
+      parsedJson = jsonPipe,
+      amountYuan = 68.50,
+      packageName = "com.tencent.mm",
+      title = "微信支付",
+      content = "微信支付使用招商银行借记卡(8821)在海底捞消费68.50元",
+      collapseChannelToParent = false,
+      schemaConfig = multiSchema
+    )
+    assertEquals("微信支付|银行卡|招商银行", parsedMulti.channel)
+    assertEquals("餐饮美食|社交", parsedMulti.category)
+
+    // 3. 1:n JSONArray values are also accepted seamlessly
+    val jsonArray = org.json.JSONObject(
+      """{"isFinancial":true,"amount":120.0,"currency":"CNY","type":"EXPENSE","category":["购物消费","居家生活"],"merchant":"山姆会员店","channel":["微信支付","银行卡","招商银行"],"customFields":{"tags":["拼单","周末"]}}"""
+    )
+    val parsedArray = manager.buildParsedResultFromAiJson(
+      parsedJson = jsonArray,
+      amountYuan = 120.0,
+      packageName = "com.tencent.mm",
+      title = "微信支付",
+      content = "消费120.00元",
+      collapseChannelToParent = false,
+      schemaConfig = multiSchema
+    )
+    assertEquals("微信支付|银行卡|招商银行", parsedArray.channel)
+    assertEquals("购物消费|居家生活", parsedArray.category)
+    assertEquals("拼单|周末", parsedArray.customFields["tags"])
+
+    // 4. Strict 1:1 mode collapses multi-value AI output back to single scalar value
+    val parsedStrict = manager.buildParsedResultFromAiJson(
+      parsedJson = jsonPipe,
+      amountYuan = 68.50,
+      packageName = "com.tencent.mm",
+      title = "微信支付",
+      content = "消费68.50元",
+      collapseChannelToParent = false,
+      schemaConfig = strictSchema
+    )
+    assertEquals("微信支付", parsedStrict.channel)
+    assertEquals("餐饮美食", parsedStrict.category)
+
+    // 5. LedgerTransaction search, similarity, category replace, analyzer, and trend filter all work with 1:n
+    val compositeTx = com.example.model.LedgerTransaction(
+      amountCents = 6850L,
+      currencyCode = "CNY",
+      type = com.example.model.TransactionType.EXPENSE.name,
+      category = "餐饮美食|社交",
+      merchant = "海底捞",
+      channel = "微信支付|银行卡|招商银行",
+      occurredAtMillis = System.currentTimeMillis(),
+      confirmed = true
+    )
+    assertEquals(listOf("微信支付", "银行卡", "招商银行"), compositeTx.splitChannels)
+    assertEquals(listOf("餐饮美食", "社交"), compositeTx.splitCategories)
+    org.junit.Assert.assertTrue(compositeTx.matchesSearchQuery("招商银行"))
+    org.junit.Assert.assertTrue(compositeTx.matchesSearchQuery("社交"))
+    org.junit.Assert.assertTrue(
+      com.example.model.CategorySplitter.matchesCategory(compositeTx.category, "社交")
+    )
+    assertEquals(
+      "餐饮美食|聚会社交",
+      com.example.model.CategoryCatalog.replaceCategoryToken(compositeTx.category, "社交", "聚会社交")
+    )
+    val report = com.example.parser.LocalSpendingAnalyzer.generateQuickSelectionReport(listOf(compositeTx))
+    org.junit.Assert.assertTrue(report.hasCompositeChannels)
+    org.junit.Assert.assertTrue(report.topChannels.any { it.label == "招商银行" })
+    org.junit.Assert.assertTrue(report.topCategories.any { it.label == "社交" })
+    val (_, trendPoints) = com.example.ui.components.SpendingTrendCalculator.buildSeries(
+      transactions = listOf(compositeTx),
+      granularity = com.example.model.AnalyticsGranularity.MONTH,
+      periodOffset = 0,
+      categoryFilter = "社交",
+      channelFilter = "招商银行",
+      referenceTimeMillis = compositeTx.occurredAtMillis
+    )
+    assertEquals(6850L, trendPoints.sumOf { it.expenseCents })
+  }
+
+  @Test
+  fun `global explanatory hints are registered in FeatureTipsCatalog and toggleable`() {
+    val tipIds = com.example.model.FeatureTipsCatalog.allTips.map { it.id }.toSet()
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.AI_LOCAL_MODEL_INTRO in tipIds)
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.AI_SCHEMA_CONFIG_HINT in tipIds)
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.AI_FALLBACK_STRATEGY in tipIds)
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.CATEGORY_HIERARCHY in tipIds)
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.BILL_FIELDS_ORDER in tipIds)
+    org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.LOCAL_BACKUP_ENCRYPTION in tipIds)
+
+    val defaultAppearance = com.example.model.AppearanceSettings()
+    org.junit.Assert.assertTrue(
+      defaultAppearance.isFeatureTipVisible(com.example.model.FeatureTipsCatalog.AI_LOCAL_MODEL_INTRO)
+    )
+    val dismissedSingle = defaultAppearance.copy(
+      dismissedTipIds = setOf(com.example.model.FeatureTipsCatalog.AI_LOCAL_MODEL_INTRO)
+    )
+    org.junit.Assert.assertFalse(
+      dismissedSingle.isFeatureTipVisible(com.example.model.FeatureTipsCatalog.AI_LOCAL_MODEL_INTRO)
+    )
+    org.junit.Assert.assertTrue(
+      dismissedSingle.isFeatureTipVisible(com.example.model.FeatureTipsCatalog.AI_SCHEMA_CONFIG_HINT)
+    )
+    val hiddenAll = defaultAppearance.copy(hideAllFeatureTips = true)
+    org.junit.Assert.assertFalse(
+      hiddenAll.isFeatureTipVisible(com.example.model.FeatureTipsCatalog.AI_SCHEMA_CONFIG_HINT)
+    )
+  }
 }
 
 
