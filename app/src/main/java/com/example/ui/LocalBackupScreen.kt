@@ -330,13 +330,9 @@ fun LocalBackupScreen(
                             text = settingsHighlightedText("导出账单 / 账本文件 (CSV / XLSX / JSON)", ROUTE_SETTINGS_LOCAL_BACKUP),
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Text(
-                            text = settingsHighlightedcom.example.ui.components.DismissibleHintBanner(
-                            text = settingsHighlighted    tipId = com.example.model.FeatureTipsCatalog.EXPORT_INTRO_HINT,
-                            text = settingsHighlighted    text = "支持导出全部账单或指定账本为 CSV、Excel XLSX 表格或 JSON 文件，可选附带完整收支分析文本。"
-                            text = settingsHighlighted),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.example.ui.components.DismissibleHintBanner(
+                            tipId = com.example.model.FeatureTipsCatalog.EXPORT_INTRO_HINT,
+                            text = "支持导出全部账单或指定账本为 CSV、Excel XLSX 表格或 JSON 文件，可选附带完整收支分析文本。"
                         )
                         if (books.isNotEmpty()) {
                             FlowRow(

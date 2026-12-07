@@ -3853,7 +3853,7 @@ class ExampleRobolectricTest {
             com.example.model.LedgerTransaction(
                 merchant = "早餐店",
                 amountCents = 1500L,
-                txType = com.example.model.TransactionType.EXPENSE,
+                type = com.example.model.TransactionType.EXPENSE.name,
                 category = "餐饮美食",
                 channel = "微信支付",
                 occurredAtMillis = cal1.timeInMillis
@@ -3861,7 +3861,7 @@ class ExampleRobolectricTest {
             com.example.model.LedgerTransaction(
                 merchant = "咖啡馆",
                 amountCents = 2800L,
-                txType = com.example.model.TransactionType.EXPENSE,
+                type = com.example.model.TransactionType.EXPENSE.name,
                 category = "餐饮美食",
                 channel = "支付宝",
                 occurredAtMillis = cal2.timeInMillis

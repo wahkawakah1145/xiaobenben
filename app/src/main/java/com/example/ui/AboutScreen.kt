@@ -205,13 +205,9 @@ fun AboutScreen(
                                     text = settingsHighlightedText("版本更新", ROUTE_SETTINGS_ABOUT),
                                     style = MaterialTheme.typography.titleMedium
                                 )
-                                Text(
-                                    text = settingsHighlightedcom.example.ui.components.DismissibleHintBanner(
-                                    text = settingsHighlighted    tipId = com.example.model.FeatureTipsCatalog.ABOUT_PROJECT_HINT,
-                                    text = settingsHighlighted    text = "监听 GitHub Release 最新版本 · 仅支持手动检查与手动更新"
-                                    text = settingsHighlighted),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.ABOUT_PROJECT_HINT,
+                                    text = "监听 GitHub Release 最新版本 · 仅支持手动检查与手动更新"
                                 )
                             }
                         }
