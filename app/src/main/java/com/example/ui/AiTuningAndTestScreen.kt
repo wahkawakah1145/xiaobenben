@@ -272,6 +272,7 @@ fun AiTuningAndTestScreen(
                                 Button(
                                     enabled = !isPreloading && !runtimeStatus.isBusy,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.preloadLocalGgufModel(context, buildTunedConfig())
                                     },
                                     modifier = Modifier
@@ -295,7 +296,7 @@ fun AiTuningAndTestScreen(
                                 }
                                 OutlinedButton(
                                     enabled = runtimeStatus.isLoaded && !runtimeStatus.isBusy,
-                                    onClick = { viewModel.unloadLocalGgufModel() },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.unloadLocalGgufModel() },
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
@@ -323,6 +324,7 @@ fun AiTuningAndTestScreen(
                                     FilterChip(
                                         selected = autoUnloadSeconds == sec,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             autoUnloadSeconds = sec
                                             viewModel.saveAiConfig(buildTunedConfig().copy(localAutoUnloadSeconds = sec))
                                         },
@@ -389,7 +391,7 @@ fun AiTuningAndTestScreen(
                             AiKeyValueMode.entries.forEachIndexed { idx, mode ->
                                 SegmentedButton(
                                     selected = aiConfig.keyValueMode == mode,
-                                    onClick = { viewModel.setAiKeyValueMode(context, mode) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setAiKeyValueMode(context, mode) },
                                     shape = SegmentedButtonDefaults.itemShape(
                                         index = idx,
                                         count = AiKeyValueMode.entries.size
@@ -455,7 +457,7 @@ fun AiTuningAndTestScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { viewModel.reloadAiSchemaConfig(context, showToast = true) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.reloadAiSchemaConfig(context, showToast = true) },
                                 modifier = Modifier.testTag("ai_schema_reload_button")
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -463,7 +465,7 @@ fun AiTuningAndTestScreen(
                                 Text("重载配置")
                             }
                             OutlinedButton(
-                                onClick = { exportSchemaLauncher.launch(AiSchemaConfigManager.CONFIG_FILE_NAME) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  exportSchemaLauncher.launch(AiSchemaConfigManager.CONFIG_FILE_NAME) },
                                 modifier = Modifier.testTag("ai_schema_export_button")
                             ) {
                                 Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -471,7 +473,7 @@ fun AiTuningAndTestScreen(
                                 Text("导出配置")
                             }
                             OutlinedButton(
-                                onClick = { importSchemaLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  importSchemaLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                                 modifier = Modifier.testTag("ai_schema_import_button")
                             ) {
                                 Icon(AppIcons.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -479,7 +481,7 @@ fun AiTuningAndTestScreen(
                                 Text("导入配置")
                             }
                             TextButton(
-                                onClick = { viewModel.resetAiSchemaConfig(context) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.resetAiSchemaConfig(context) },
                                 modifier = Modifier.testTag("ai_schema_reset_button")
                             ) {
                                 Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -512,6 +514,7 @@ fun AiTuningAndTestScreen(
                             Text("大模型推理参数", style = MaterialTheme.typography.titleMedium)
                             TextButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val defaultBudget = aiManager.inspectLocalMemoryBudget(
                                         context = context,
                                         config = aiConfig.copy(localMemoryLimitMb = 512)
@@ -618,7 +621,7 @@ fun AiTuningAndTestScreen(
                                 listOf(256, 384, 512, 1024).forEach { presetTokens ->
                                     FilterChip(
                                         selected = maxTokens == presetTokens,
-                                        onClick = { maxTokens = presetTokens },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  maxTokens = presetTokens },
                                         label = { Text("$presetTokens") }
                                     )
                                 }
@@ -685,7 +688,7 @@ fun AiTuningAndTestScreen(
                                     presetLimits.forEach { (limitVal, label) ->
                                         FilterChip(
                                             selected = memoryLimitMb == limitVal,
-                                            onClick = { memoryLimitMb = limitVal },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  memoryLimitMb = limitVal },
                                             label = { Text(label) },
                                             modifier = Modifier.testTag("ai_mem_limit_chip_$limitVal")
                                         )
@@ -798,7 +801,7 @@ fun AiTuningAndTestScreen(
                                         }
                                         FilterChip(
                                             selected = contextSize == ctx,
-                                            onClick = { contextSize = ctx },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  contextSize = ctx },
                                             label = { Text(label) },
                                             modifier = Modifier.testTag("ai_ctx_chip_$ctx")
                                         )
@@ -847,6 +850,7 @@ fun AiTuningAndTestScreen(
 
                         Button(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 viewModel.saveAiConfig(buildTunedConfig())
                                 onShowMessage("已保存大模型推理参数")
                             },
@@ -880,7 +884,7 @@ fun AiTuningAndTestScreen(
                             listOf("对话测试", "账单解析测试").forEachIndexed { idx, label ->
                                 SegmentedButton(
                                     selected = activeTestTab == idx,
-                                    onClick = { activeTestTab = idx },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  activeTestTab = idx },
                                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = 2),
                                     modifier = Modifier.testTag("ai_test_tab_$idx")
                                 ) {
@@ -902,13 +906,13 @@ fun AiTuningAndTestScreen(
                                     Text("挂载记账提示词", style = MaterialTheme.typography.labelLarge)
                                     Switch(
                                         checked = useLedgerPromptInChat,
-                                        onCheckedChange = { useLedgerPromptInChat = it },
+                                        onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  useLedgerPromptInChat = it },
                                         modifier = Modifier.testTag("ai_chat_ledger_prompt_switch")
                                     )
                                 }
                                 if (chatMessages.isNotEmpty()) {
                                     TextButton(
-                                        onClick = { viewModel.clearAiChatTestHistory() },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.clearAiChatTestHistory() },
                                         modifier = Modifier.testTag("ai_chat_clear_button")
                                     ) {
                                         Text("清空对话")
@@ -926,7 +930,7 @@ fun AiTuningAndTestScreen(
                                     "发起人民币元 2,000.00汇款" to "测试汇款解析"
                                 ).forEach { (prompt, chipLabel) ->
                                     AssistChip(
-                                        onClick = { chatInput = prompt },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  chatInput = prompt },
                                         label = { Text(chipLabel) }
                                     )
                                 }
@@ -1012,6 +1016,7 @@ fun AiTuningAndTestScreen(
                                 Button(
                                     enabled = !isChatSending && chatInput.isNotBlank(),
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val msg = chatInput.trim()
                                         chatInput = ""
                                         viewModel.sendAiChatTestMessage(
@@ -1044,6 +1049,7 @@ fun AiTuningAndTestScreen(
                         } else {
                             AssistChip(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     parseSampleInput = "【招商银行】您尾号8812储蓄卡于11月19日在星巴克（静安嘉里店）快捷支付人民币42.50元。"
                                 },
                                 label = { Text("填入示例通知文本") }
@@ -1064,6 +1070,7 @@ fun AiTuningAndTestScreen(
                             Button(
                                 enabled = aiTestState !is AiTestState.Loading,
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     if (parseSampleInput.isBlank()) {
                                         onShowMessage("请先输入或填入测试通知文本")
                                     } else {

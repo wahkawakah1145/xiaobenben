@@ -100,12 +100,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.AppIconColorMode
 import com.example.model.AppIconStyle
+import com.example.model.TipRotationMode
 import com.example.model.AppearanceSettings
 import com.example.model.BudgetSettings
 import com.example.model.CardDensity
 import com.example.model.CurrencyCatalog
 import com.example.model.FeatureTipsCatalog
+import com.example.ui.components.DismissibleHintBanner
 import com.example.ui.components.FeatureTipBanner
 import com.example.model.CustomPaletteStyle
 import com.example.model.ExchangeRateAutoUpdateFrequency
@@ -192,13 +195,14 @@ fun WebDavSettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssistChip(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     serverUrlInput = "https://dav.jianguoyun.com/dav/"
                                     if (remoteFolderInput.isBlank()) remoteFolderInput = "XiaoBenBen"
                                 },
                                 label = { Text("填入坚果云地址") }
                             )
                             AssistChip(
-                                onClick = { onShowMessage("备份文件：xiaobenben_backup.json") },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onShowMessage("备份文件：xiaobenben_backup.json") },
                                 label = { Text("目录: ${remoteFolderInput.ifBlank { "XiaoBenBen" }}") }
                             )
                         }
@@ -233,7 +237,7 @@ fun WebDavSettingsScreen(
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             trailingIcon = {
-                                IconButton(onClick = { showPassword = !showPassword }) {
+                                IconButton(onClick = { com.example.ui.theme.AppHaptics.click();  showPassword = !showPassword }) {
                                     Icon(
                                         imageVector = if (showPassword) AppIcons.VisibilityOff else AppIcons.Visibility,
                                         contentDescription = if (showPassword) "隐藏密码" else "显示密码"
@@ -262,7 +266,7 @@ fun WebDavSettingsScreen(
                         ) {
                             OutlinedButton(
                                 enabled = !isWorking,
-                                onClick = { viewModel.testWebDavConnection(currentConfig) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.testWebDavConnection(currentConfig) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -274,7 +278,7 @@ fun WebDavSettingsScreen(
                             }
                             OutlinedButton(
                                 enabled = !isWorking,
-                                onClick = { viewModel.saveWebDavConfig(currentConfig) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveWebDavConfig(currentConfig) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -292,7 +296,7 @@ fun WebDavSettingsScreen(
                         ) {
                             Button(
                                 enabled = !isWorking,
-                                onClick = { viewModel.backupToWebDav(currentConfig) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.backupToWebDav(currentConfig) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -304,7 +308,7 @@ fun WebDavSettingsScreen(
                             }
                             OutlinedButton(
                                 enabled = !isWorking,
-                                onClick = { viewModel.restoreFromWebDav(currentConfig) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.restoreFromWebDav(currentConfig) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -456,7 +460,7 @@ fun CurrencySettingsScreen(
                             baseCurrencyChoices.forEach { info ->
                                 FilterChip(
                                     selected = settings.baseCurrencyCode.equals(info.code, ignoreCase = true),
-                                    onClick = { viewModel.saveSettings(settings.copy(baseCurrencyCode = info.code)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveSettings(settings.copy(baseCurrencyCode = info.code)) },
                                     label = { Text("${info.code} ${info.chineseName}") },
                                     modifier = Modifier.testTag("base_currency_chip_${info.code}")
                                 )
@@ -523,6 +527,7 @@ fun CurrencySettingsScreen(
                                 FilterChip(
                                     selected = selectedSource == src,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveSettings(settings.copy(exchangeRateSource = src.name))
                                         customUrlSavedHint = null
                                     },
@@ -558,6 +563,7 @@ fun CurrencySettingsScreen(
                                 )
                                 OutlinedButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val trimmed = customRateUrlInput.trim()
                                         if (!trimmed.startsWith("http://", ignoreCase = true) &&
                                             !trimmed.startsWith("https://", ignoreCase = true)
@@ -580,10 +586,9 @@ fun CurrencySettingsScreen(
                                     Text("保存")
                                 }
                             }
-                            Text(
-                                text = "兼容 rates / conversion_rates / cny / data 等标准 JSON 汇率格式（自动支持非 CNY 基准交叉换算）。",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.EXCHANGE_RATE_GUIDE,
+                                text = "兼容 rates / conversion_rates / cny / data 等标准 JSON 汇率格式（自动支持非 CNY 基准交叉换算）。"
                             )
                             customUrlSavedHint?.let { hint ->
                                 Text(
@@ -597,6 +602,7 @@ fun CurrencySettingsScreen(
                         Button(
                             enabled = rateUpdateState !is RateUpdateState.Loading,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 if (selectedSource == ExchangeRateSource.CUSTOM) {
                                     val trimmed = customRateUrlInput.trim()
                                     if (trimmed.isNotBlank() && trimmed != settings.customExchangeRateUrl) {
@@ -656,6 +662,7 @@ fun CurrencySettingsScreen(
                                 FilterChip(
                                     selected = currentAutoFreq == freq,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveSettings(settings.copy(exchangeRateUpdateFrequency = freq.name))
                                         if (freq != ExchangeRateAutoUpdateFrequency.MANUAL) {
                                             viewModel.checkExchangeRateAutoUpdateIfDue()
@@ -679,15 +686,15 @@ fun CurrencySettingsScreen(
                                     text = "已启用外币汇率（${enabledForeignCurrencies.size} 项）",
                                     style = MaterialTheme.typography.labelLarge
                                 )
-                                Text(
-                                    text = "默认启用最常用的 5 种外币，其余可按需添加或随时移除",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.EXCHANGE_RATE_GUIDE,
+                                    text = "默认启用最常用的 5 种外币，其余可按需添加或随时移除"
                                 )
                             }
                             if (enabledForeignCodes != CurrencyCatalog.defaultEnabledForeignCodes) {
                                 TextButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveSettings(
                                             settings.copy(
                                                 enabledCurrencyCodes = CurrencyCatalog.normalizeEnabledForeignCodes(
@@ -728,6 +735,7 @@ fun CurrencySettingsScreen(
                                 if (!isCurrentBase && enabledForeignCodes.size > 1) {
                                     IconButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.removeEnabledCurrency(info.code)
                                         },
                                         modifier = Modifier.testTag("remove_currency_${info.code}")
@@ -746,7 +754,7 @@ fun CurrencySettingsScreen(
                         HorizontalDivider()
 
                         OutlinedButton(
-                            onClick = { showAddCurrencyPanel = !showAddCurrencyPanel },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  showAddCurrencyPanel = !showAddCurrencyPanel },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("toggle_add_currency_panel")
@@ -811,6 +819,7 @@ fun CurrencySettingsScreen(
                                         }
                                         AssistChip(
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 viewModel.saveSettings(
                                                     settings.copy(enabledCurrencyCodes = enabledForeignCodes + info.code)
                                                 )
@@ -829,7 +838,7 @@ fun CurrencySettingsScreen(
                                 }
                                 if (displayedAddable.size < availableToAddCurrencies.size) {
                                     TextButton(
-                                        onClick = { expandAllAddableCurrencies = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  expandAllAddableCurrencies = true },
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("expand_all_addable_currencies_button")
@@ -939,15 +948,14 @@ fun ManualImportScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("启用规则匹配", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(
-                                    text = "套用自定义关键词、忽略规则与商户/分类/渠道覆写规则",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "套用自定义关键词、忽略规则与商户/分类/渠道覆写规则"
                                 )
                             }
                             Switch(
                                 checked = useRuleMatching,
-                                onCheckedChange = { useRuleMatching = it },
+                                onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  useRuleMatching = it },
                                 modifier = Modifier.testTag("import_toggle_rule_matching")
                             )
                         }
@@ -973,6 +981,7 @@ fun ManualImportScreen(
                             Switch(
                                 checked = useAiUnderstanding,
                                 onCheckedChange = { checked ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     useAiUnderstanding = checked
                                     if (checked && aiConfig.providerMode == AiProviderMode.DISABLED) {
                                         onShowMessage("提示：AI理解当前未开启，请先前往「设置 -> AI理解」启用")
@@ -1018,6 +1027,7 @@ fun ManualImportScreen(
                         Button(
                             enabled = importState !is ImportUiState.Parsing,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 filePickerLauncher.launch(
                                     arrayOf(
                                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1062,6 +1072,7 @@ fun ManualImportScreen(
                             Text("从剪贴板或文本导入", style = MaterialTheme.typography.titleMedium)
                             TextButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
                                     if (clipText.isBlank()) {
                                         onShowMessage("剪贴板中没有可读取的文本内容")
@@ -1091,6 +1102,7 @@ fun ManualImportScreen(
                         OutlinedButton(
                             enabled = importState !is ImportUiState.Parsing,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 viewModel.previewManualImport(
                                     rawContent = pastedText,
                                     fileNameHint = null,
@@ -1239,23 +1251,24 @@ fun ManualImportScreen(
                                 ) {
                                     FilterChip(
                                         selected = showAllRecognizedItems,
-                                        onClick = { showAllRecognizedItems = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showAllRecognizedItems = true },
                                         label = { Text("全部识别 (${preview.transactions.size})") },
                                         modifier = Modifier.testTag("import_filter_show_all")
                                     )
                                     FilterChip(
                                         selected = !showAllRecognizedItems,
-                                        onClick = { showAllRecognizedItems = false },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showAllRecognizedItems = false },
                                         label = { Text("仅看推荐 (${recommendedItems.size})") },
                                         modifier = Modifier.testTag("import_filter_new_only")
                                     )
                                     AssistChip(
-                                        onClick = { selectedImportIds = preview.defaultSelectedIds() },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  selectedImportIds = preview.defaultSelectedIds() },
                                         label = { Text("恢复默认勾选") },
                                         modifier = Modifier.testTag("import_default_selection_button")
                                     )
                                     AssistChip(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedImportIds = if (allDisplayedSelected) {
                                                 selectedImportIds - displayedIds
                                             } else {
@@ -1267,6 +1280,7 @@ fun ManualImportScreen(
                                     )
                                     AssistChip(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedImportIds = (selectedImportIds - displayedIds) + (displayedIds - selectedImportIds)
                                         },
                                         label = { Text("反选") },
@@ -1278,7 +1292,7 @@ fun ManualImportScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     OutlinedButton(
-                                        onClick = { viewModel.clearImportPreview() },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.clearImportPreview() },
                                         modifier = Modifier
                                             .weight(1f)
                                             .minimumInteractiveComponentSize()
@@ -1288,6 +1302,7 @@ fun ManualImportScreen(
                                     Button(
                                         enabled = selectedItemsToCommit.isNotEmpty(),
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.commitManualImport(
                                                 items = selectedItemsToCommit,
                                                 skippedDuplicateCount = duplicateCount,
@@ -1389,6 +1404,7 @@ fun ManualImportScreen(
                                 Checkbox(
                                     checked = isSelected,
                                     onCheckedChange = {
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         selectedImportIds = if (isSelected) {
                                             selectedImportIds - tx.id
                                         } else {
@@ -1540,11 +1556,12 @@ fun ManualImportScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { inspectingImportTx = null }) { Text("关闭") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  inspectingImportTx = null }) { Text("关闭") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         selectedImportIds = if (isChecked) {
                             selectedImportIds - tx.id
                         } else {
@@ -1779,6 +1796,7 @@ fun AppearanceThemeSettingsScreen(
                                 checked = appearance.dynamicColor,
                                 enabled = supportsMonet,
                                 onCheckedChange = { enabled ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(dynamicColor = enabled))
                                 },
                                 modifier = Modifier.testTag("toggle_monet_color")
@@ -1818,13 +1836,12 @@ fun AppearanceThemeSettingsScreen(
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                        Text(
-                                            text = "点击打开圆形色轮、HSV / RGB 滑块与 HEX 调色窗口",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        com.example.ui.components.DismissibleHintBanner(
+                                            tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                            text = "点击打开圆形色轮、HSV / RGB 滑块与 HEX 调色窗口"
                                         )
                                     }
-                                    OutlinedButton(onClick = { showColorPickerDialog = true }) {
+                                    OutlinedButton(onClick = { com.example.ui.theme.AppHaptics.click();  showColorPickerDialog = true }) {
                                         Text("调色板")
                                     }
                                 }
@@ -1840,6 +1857,7 @@ fun AppearanceThemeSettingsScreen(
                                 FilterChip(
                                     selected = appearance.customPaletteStyle == paletteStyle,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveAppearanceSettings(appearance.copy(customPaletteStyle = paletteStyle))
                                     },
                                     label = { Text(paletteStyle.label) },
@@ -1877,7 +1895,7 @@ fun AppearanceThemeSettingsScreen(
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(
                                     selected = appearance.themeMode == mode,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(themeMode = mode)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(themeMode = mode)) },
                                     label = { Text(mode.label) },
                                     modifier = Modifier.testTag("theme_mode_chip_${mode.name}")
                                 )
@@ -1896,20 +1914,16 @@ fun AppearanceThemeSettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                Text(
-                                    text = if (oledAvailable) {
-                                        "深色模式生效时使用 #000000 纯黑背景与低亮度表面层级"
-                                    } else {
-                                        "切换到「深色」或「跟随系统」后可启用 OLED 纯黑背景"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "深色模式生效时使用 #000000 纯黑背景与低亮度表面层级"
                                 )
                             }
                             Switch(
                                 checked = appearance.oledPureBlack,
                                 enabled = oledAvailable,
                                 onCheckedChange = { enabled ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(oledPureBlack = enabled))
                                 },
                                 modifier = Modifier.testTag("toggle_oled_pure_black")
@@ -1985,7 +1999,7 @@ fun AppearanceDisplaySettingsScreen(
                             LatinNumberFont.entries.forEach { font ->
                                 FilterChip(
                                     selected = appearance.latinNumberFont == font,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(latinNumberFont = font)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(latinNumberFont = font)) },
                                     label = { Text(font.label) },
                                     modifier = Modifier.testTag("font_chip_${font.name}")
                                 )
@@ -2097,6 +2111,7 @@ fun AppearanceDisplaySettingsScreen(
                                 FilterChip(
                                     selected = abs(draftDpiScale - scale) < 0.015f,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         draftDpiScale = scale
                                         dpiTextInput = String.format(Locale.US, "%.2f", scale)
                                     },
@@ -2114,6 +2129,7 @@ fun AppearanceDisplaySettingsScreen(
                             OutlinedButton(
                                 enabled = hasPendingDpiChange || abs(appearance.uiDensityScale - 1.00f) >= 0.005f,
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     draftDpiScale = 1.00f
                                     dpiTextInput = "1.00"
                                     if (abs(appearance.uiDensityScale - 1.00f) >= 0.005f) {
@@ -2129,6 +2145,7 @@ fun AppearanceDisplaySettingsScreen(
                             Button(
                                 enabled = hasPendingDpiChange,
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val parsed = dpiTextInput.toFloatOrNull()
                                     val finalScale = (parsed ?: draftDpiScale).coerceIn(0.80f, 1.35f)
                                     draftDpiScale = finalScale
@@ -2170,7 +2187,7 @@ fun AppearanceDisplaySettingsScreen(
                             CardDensity.entries.forEach { density ->
                                 FilterChip(
                                     selected = appearance.cardDensity == density,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(cardDensity = density)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(cardDensity = density)) },
                                     label = { Text(density.label) },
                                     modifier = Modifier.testTag("density_chip_${density.name}")
                                 )
@@ -2187,7 +2204,7 @@ fun AppearanceDisplaySettingsScreen(
                             IconVisualStyle.entries.forEach { iconStyle ->
                                 FilterChip(
                                     selected = appearance.iconVisualStyle == iconStyle,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(iconVisualStyle = iconStyle)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(iconVisualStyle = iconStyle)) },
                                     label = { Text(iconStyle.label) },
                                     modifier = Modifier.testTag("icon_visual_style_${iconStyle.name}")
                                 )
@@ -2210,6 +2227,7 @@ fun AppearanceDisplaySettingsScreen(
                             Switch(
                                 checked = appearance.showChannelBadge,
                                 onCheckedChange = {
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(showChannelBadge = it))
                                 }
                             )
@@ -2224,6 +2242,7 @@ fun AppearanceDisplaySettingsScreen(
                             Switch(
                                 checked = appearance.showParseBadge,
                                 onCheckedChange = {
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(showParseBadge = it))
                                 }
                             )
@@ -2296,6 +2315,7 @@ fun AppearanceHomeNavSettingsScreen(
                             )
                             TextButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     viewModel.saveAppearanceSettings(
                                         appearance.copy(
                                             bottomTabOrder = MainBottomTab.defaultOrder,
@@ -2316,15 +2336,15 @@ fun AppearanceHomeNavSettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("底部显示「账本」标签页", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(
-                                    text = "隐藏后仍可在「设置 -> 账单工具 -> 账本管理与分析」中完整使用账本功能",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "隐藏后仍可在「设置 -> 账单工具 -> 账本管理与分析」中完整使用账本功能"
                                 )
                             }
                             Switch(
                                 checked = appearance.showBooksTab,
                                 onCheckedChange = { show ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(showBooksTab = show))
                                 },
                                 modifier = Modifier.testTag("toggle_show_books_tab")
@@ -2376,6 +2396,7 @@ fun AppearanceHomeNavSettingsScreen(
                                         IconButton(
                                             enabled = index > 0,
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 val mutable = normalizedOrder.toMutableList()
                                                 val item = mutable.removeAt(index)
                                                 mutable.add(index - 1, item)
@@ -2388,6 +2409,7 @@ fun AppearanceHomeNavSettingsScreen(
                                         IconButton(
                                             enabled = index < normalizedOrder.lastIndex,
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 val mutable = normalizedOrder.toMutableList()
                                                 val item = mutable.removeAt(index)
                                                 mutable.add(index + 1, item)
@@ -2434,10 +2456,9 @@ fun AppearanceHomeNavSettingsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        Text(
-                            text = "减少初次加载量以提升进出主页流畅度；滚到底部后上划或点击即可继续加载。全选与反选仍覆盖全部匹配账单。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.example.ui.components.DismissibleHintBanner(
+                            tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                            text = "减少初次加载量以提升进出主页流畅度；滚到底部后上划或点击即可继续加载。全选与反选仍覆盖全部匹配账单。"
                         )
                         Slider(
                             value = batchSize.toFloat(),
@@ -2455,7 +2476,7 @@ fun AppearanceHomeNavSettingsScreen(
                             listOf(30, 50, 100, 200, 500).forEach { preset ->
                                 FilterChip(
                                     selected = batchSize == preset,
-                                    onClick = { viewModel.setHomePageLoadBatchSize(preset) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setHomePageLoadBatchSize(preset) },
                                     label = { Text(if (preset == 100) "100 条 (默认)" else "$preset 条") },
                                     modifier = Modifier.testTag("home_batch_preset_$preset")
                                 )
@@ -2500,7 +2521,7 @@ fun AppearanceHomeNavSettingsScreen(
                                 )
                             }
                             TextButton(
-                                onClick = { viewModel.reopenAllFeatureTips() },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.reopenAllFeatureTips() },
                                 modifier = Modifier.testTag("reopen_all_feature_tips_button")
                             ) {
                                 Text("全部重新打开")
@@ -2518,15 +2539,14 @@ fun AppearanceHomeNavSettingsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                Text(
-                                    text = "隐藏各页面功能旁的引导提示条，可随时在此重新开启",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "隐藏各页面功能旁的引导提示条，可随时在此重新开启"
                                 )
                             }
                             Switch(
                                 checked = appearance.hideAllFeatureTips,
-                                onCheckedChange = { viewModel.setHideAllFeatureTips(it) },
+                                onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  viewModel.setHideAllFeatureTips(it) },
                                 modifier = Modifier.testTag("toggle_hide_all_feature_tips")
                             )
                         }
@@ -2590,6 +2610,7 @@ fun AppearanceHomeNavSettingsScreen(
                                         Switch(
                                             checked = isVisible,
                                             onCheckedChange = { show ->
+                                                com.example.ui.theme.AppHaptics.toggle()
                                                 viewModel.setFeatureTipDismissed(spec.id, dismissed = !show)
                                             },
                                             modifier = Modifier.testTag("toggle_feature_tip_${spec.id}")
@@ -2619,7 +2640,7 @@ fun AppearanceHomeNavSettingsScreen(
                             HomeHeaderOrder.entries.forEach { order ->
                                 FilterChip(
                                     selected = appearance.homeHeaderOrder == order,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(homeHeaderOrder = order)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(homeHeaderOrder = order)) },
                                     label = { Text(order.label) },
                                     modifier = Modifier.testTag("header_order_chip_${order.name}")
                                 )
@@ -2631,7 +2652,7 @@ fun AppearanceHomeNavSettingsScreen(
                             FabPlacement.entries.forEach { placement ->
                                 FilterChip(
                                     selected = appearance.fabPlacement == placement,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(fabPlacement = placement)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(fabPlacement = placement)) },
                                     label = { Text(placement.label) },
                                     modifier = Modifier.testTag("fab_placement_chip_${placement.name}")
                                 )
@@ -2724,6 +2745,7 @@ fun AppearanceHomeNavSettingsScreen(
                             Switch(
                                 checked = appearance.homeBrandShowIcon,
                                 onCheckedChange = {
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(homeBrandShowIcon = it))
                                 },
                                 modifier = Modifier.testTag("toggle_home_brand_icon")
@@ -2739,6 +2761,7 @@ fun AppearanceHomeNavSettingsScreen(
                             Switch(
                                 checked = appearance.homeBrandShowTitle,
                                 onCheckedChange = {
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(homeBrandShowTitle = it))
                                 },
                                 modifier = Modifier.testTag("toggle_home_brand_title")
@@ -2755,6 +2778,7 @@ fun AppearanceHomeNavSettingsScreen(
                                 Switch(
                                     checked = appearance.homeBrandTitleBold,
                                     onCheckedChange = {
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         viewModel.saveAppearanceSettings(appearance.copy(homeBrandTitleBold = it))
                                     }
                                 )
@@ -2924,6 +2948,25 @@ fun AppearanceHomeNavSettingsScreen(
                                 .testTag("tips_tag_input")
                         )
 
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Tips 轮换展示顺序", style = MaterialTheme.typography.labelLarge)
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                TipRotationMode.entries.forEachIndexed { idx, mode ->
+                                    SegmentedButton(
+                                        selected = appearance.tipRotationMode == mode,
+                                        onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
+                                            viewModel.saveAppearanceSettings(appearance.copy(tipRotationMode = mode))
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(idx, TipRotationMode.entries.size),
+                                        modifier = Modifier.testTag("tips_rotation_${mode.name}")
+                                    ) {
+                                        Text(mode.label, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = tipsContentInput,
                             onValueChange = { next ->
@@ -2945,6 +2988,7 @@ fun AppearanceHomeNavSettingsScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val defaultText = com.example.parser.FinanceHumorTips.defaultTipsMultiline()
                                     tipsContentInput = defaultText
                                     viewModel.saveAppearanceSettings(appearance.copy(customTipsRaw = defaultText))
@@ -2955,10 +2999,15 @@ fun AppearanceHomeNavSettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     tagInput = ""
                                     tipsContentInput = ""
                                     viewModel.saveAppearanceSettings(
-                                        appearance.copy(tipTagText = "", customTipsRaw = "")
+                                        appearance.copy(
+                                            tipTagText = "",
+                                            customTipsRaw = "",
+                                            tipRotationMode = TipRotationMode.SEQUENTIAL
+                                        )
                                     )
                                 },
                                 modifier = Modifier.weight(1f)
@@ -3024,10 +3073,9 @@ fun AppearanceInteractionSettingsScreen(
                                     text = settingsHighlightedText("触感反馈", ROUTE_SETTINGS_APPEARANCE_INTERACTION),
                                     style = MaterialTheme.typography.titleMedium
                                 )
-                                Text(
-                                    text = "为点击、开关、长按、拖动排序与手势提供细腻振动反馈",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "为点击、开关、长按、拖动排序与手势提供细腻振动反馈"
                                 )
                             }
                             Switch(
@@ -3053,10 +3101,9 @@ fun AppearanceInteractionSettingsScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium
                                     )
-                                    Text(
-                                        text = "开启时调用系统原生触感波形，关闭后可自定义振动强度",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    com.example.ui.components.DismissibleHintBanner(
+                                        tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                        text = "开启时调用系统原生触感波形，关闭后可自定义振动强度"
                                     )
                                 }
                                 Switch(
@@ -3141,6 +3188,7 @@ fun AppearanceInteractionSettingsScreen(
                                     Switch(
                                         checked = checked,
                                         onCheckedChange = { next ->
+                                            com.example.ui.theme.AppHaptics.toggle()
                                             viewModel.saveAppearanceSettings(updater(next))
                                             if (next) {
                                                 val action = com.example.ui.theme.AppHapticAction.entries.getOrElse(idx) {
@@ -3209,6 +3257,7 @@ fun AppearanceInteractionSettingsScreen(
                                     FilterChip(
                                         selected = appearance.globalSnackbarDuration == dur,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.saveAppearanceSettings(appearance.copy(globalSnackbarDuration = dur))
                                         },
                                         label = { Text(dur.label) },
@@ -3218,6 +3267,7 @@ fun AppearanceInteractionSettingsScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     onShowMessage("当前全局提示横栏停留时间：${appearance.globalSnackbarDuration.label}")
                                 },
                                 modifier = Modifier.testTag("test_global_snackbar_button")
@@ -3244,6 +3294,7 @@ fun AppearanceInteractionSettingsScreen(
                             Switch(
                                 checked = appearance.deleteUndoDuration == DeleteUndoDuration.MANUAL_ONLY,
                                 onCheckedChange = { manualOnly ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     val nextDur = if (manualOnly) {
                                         DeleteUndoDuration.MANUAL_ONLY
                                     } else {
@@ -3280,7 +3331,7 @@ fun AppearanceInteractionSettingsScreen(
                             TabClickAnimationStyle.entries.forEach { style ->
                                 FilterChip(
                                     selected = appearance.tabClickAnimation == style,
-                                    onClick = { viewModel.saveAppearanceSettings(appearance.copy(tabClickAnimation = style)) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.saveAppearanceSettings(appearance.copy(tabClickAnimation = style)) },
                                     label = { Text(style.label) },
                                     modifier = Modifier.testTag("tab_anim_chip_${style.name}")
                                 )
@@ -3296,15 +3347,15 @@ fun AppearanceInteractionSettingsScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("预测性返回与横滑返回上一级", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(
-                                    text = "启用系统边缘预测性返回与多级菜单右滑返回",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS,
+                                    text = "启用系统边缘预测性返回与多级菜单右滑返回"
                                 )
                             }
                             Switch(
                                 checked = appearance.predictiveBackEnabled,
                                 onCheckedChange = { enabled ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveAppearanceSettings(appearance.copy(predictiveBackEnabled = enabled))
                                 },
                                 modifier = Modifier.testTag("toggle_predictive_back")
@@ -3321,6 +3372,7 @@ fun AppearanceInteractionSettingsScreen(
                                     FilterChip(
                                         selected = appearance.predictiveBackStyle == style,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.saveAppearanceSettings(appearance.copy(predictiveBackStyle = style))
                                         },
                                         label = { Text(style.label) },
@@ -3351,6 +3403,7 @@ fun AppearanceIconShortcutSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingIconStyleId by remember(appearance.appIconStyleId) { mutableStateOf(appearance.appIconStyleId) }
+    var pendingIconColorMode by remember(appearance.appIconColorMode) { mutableStateOf(appearance.appIconColorMode) }
     var showIconApplyConfirmDialog by remember { mutableStateOf(false) }
     var showShortcutPermissionDialog by remember { mutableStateOf(false) }
     var showShortcutCustomDialog by remember { mutableStateOf(false) }
@@ -3359,7 +3412,8 @@ fun AppearanceIconShortcutSettingsScreen(
         mutableStateOf(appearance.homeBrandCustomName.ifBlank { "小本本" })
     }
     var shortcutCustomStyleId by remember(appearance.appIconStyleId) { mutableStateOf(appearance.appIconStyleId) }
-    var shortcutUseThemeColor by remember { mutableStateOf(true) }
+    var shortcutColorMode by remember(appearance.appIconColorMode) { mutableStateOf(appearance.appIconColorMode) }
+    var shortcutUseCustomHex by remember { mutableStateOf(false) }
     var shortcutCustomColorArgb by remember(appearance.customPrimaryColorArgb) {
         mutableStateOf(appearance.customPrimaryColorArgb)
     }
@@ -3367,12 +3421,19 @@ fun AppearanceIconShortcutSettingsScreen(
     var shortcutPhotoError by remember { mutableStateOf<String?>(null) }
     var desktopSyncFeedback by remember { mutableStateOf<String?>(null) }
 
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            shortcutCustomPhotoBitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
     val shortcutImagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         val decoded = DesktopIconSyncManager.decodeSquareShortcutBitmap(context, uri, sizePx = 192)
         if (decoded != null) {
+            shortcutCustomPhotoBitmap?.takeIf { !it.isRecycled && it !== decoded }?.recycle()
             shortcutCustomPhotoBitmap = decoded
             shortcutPhotoError = null
         } else {
@@ -3390,7 +3451,8 @@ fun AppearanceIconShortcutSettingsScreen(
         ) {
             item(key = "icon_style_settings") {
                 val pendingStyle = AppIconStyle.fromId(pendingIconStyleId)
-                val hasPendingIconChange = !pendingIconStyleId.equals(appearance.appIconStyleId, ignoreCase = true)
+                val hasPendingIconChange = !pendingIconStyleId.equals(appearance.appIconStyleId, ignoreCase = true) ||
+                    pendingIconColorMode != appearance.appIconColorMode
 
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -3411,15 +3473,38 @@ fun AppearanceIconShortcutSettingsScreen(
                             text = settingsHighlightedText("图标风格", ROUTE_SETTINGS_APPEARANCE_ICON),
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Text(
-                            text = if (hasPendingIconChange) {
-                                "已预选「${pendingStyle.label}」，点选不会立即切换；点击下方「应用并重启」确认后再切换桌面入口图标"
-                            } else {
-                                "全部桌面图标均自动动态适配系统亮色/暗色模式（含支持壁纸莫奈取色的「莫奈徽标」）；也可创建自定义桌面快捷方式"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (hasPendingIconChange) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (hasPendingIconChange) {
+                            Text(
+                                text = "已预选「${pendingStyle.label} · ${pendingIconColorMode.label}」，点选不会立即切换；点击下方「应用并重启」确认后再更新桌面图标",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.ICON_STYLE_ADAPTIVE_HINT,
+                                text = "全部 6 套图标均支持亮暗自适应、系统壁纸莫奈取色与跟随当前主题色渲染；若需将自定义主题色精确固定到桌面，可使用下方「创建桌面快捷方式」"
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("图标色彩模式（适用于所有风格）", style = MaterialTheme.typography.labelLarge)
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                AppIconColorMode.entries.forEachIndexed { idx, mode ->
+                                    SegmentedButton(
+                                        selected = pendingIconColorMode == mode,
+                                        onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
+                                            pendingIconColorMode = mode
+                                            desktopSyncFeedback = null
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(idx, AppIconColorMode.entries.size),
+                                        modifier = Modifier.testTag("app_icon_color_mode_${mode.id}")
+                                    ) {
+                                        Text(mode.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
 
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3456,7 +3541,8 @@ fun AppearanceIconShortcutSettingsScreen(
                                         AppBrandIconAvatar(
                                             styleId = style.id,
                                             size = 46.dp,
-                                            cornerDp = 12.dp
+                                            cornerDp = 12.dp,
+                                            colorMode = pendingIconColorMode
                                         )
                                         Text(
                                             text = style.label,
@@ -3483,8 +3569,11 @@ fun AppearanceIconShortcutSettingsScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     shortcutCustomName = appearance.homeBrandCustomName.ifBlank { "小本本" }
                                     shortcutCustomStyleId = pendingIconStyleId
+                                    shortcutColorMode = pendingIconColorMode
+                                    shortcutUseCustomHex = false
                                     shortcutPhotoError = null
                                     val permState = DesktopIconSyncManager.checkPinShortcutPermission(context)
                                     if (permState == ShortcutPermissionState.GRANTED) {
@@ -3502,7 +3591,7 @@ fun AppearanceIconShortcutSettingsScreen(
                                 Text("创建桌面快捷方式", maxLines = 1)
                             }
                             Button(
-                                onClick = { showIconApplyConfirmDialog = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showIconApplyConfirmDialog = true },
                                 modifier = Modifier
                                     .weight(0.95f)
                                     .testTag("apply_icon_and_restart_button")
@@ -3531,12 +3620,16 @@ fun AppearanceIconShortcutSettingsScreen(
             title = { Text("确认切换图标风格并重启") },
             text = {
                 Text(
-                    "确认将桌面应用图标切换为「${pendingStyle.label}」吗？确认后将更新系统 activity-alias 入口并重启应用以刷新桌面图标。"
+                    if (pendingIconColorMode == AppIconColorMode.THEME_CUSTOM) {
+                        "确认将图标切换为「${pendingStyle.label} · ${pendingIconColorMode.label}」吗？应用内图标将实时跟随主题自定义色，桌面主入口将切换为该风格的莫奈动态取色版本并重启（如需精准主题色桌面图标，也可创建桌面快捷方式）。"
+                    } else {
+                        "确认将桌面应用图标切换为「${pendingStyle.label} · ${pendingIconColorMode.label}」吗？确认后将更新系统 activity-alias 入口并重启应用以刷新桌面图标。"
+                    }
                 )
             },
             dismissButton = {
                 TextButton(
-                    onClick = { showIconApplyConfirmDialog = false },
+                    onClick = { com.example.ui.theme.AppHaptics.click();  showIconApplyConfirmDialog = false },
                     modifier = Modifier.testTag("icon_apply_cancel_button")
                 ) {
                     Text("取消")
@@ -3545,12 +3638,20 @@ fun AppearanceIconShortcutSettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         showIconApplyConfirmDialog = false
                         scope.launch {
                             viewModel.saveAppearanceSettingsSuspend(
-                                appearance.copy(appIconStyleId = pendingStyle.id)
+                                appearance.copy(
+                                    appIconStyleId = pendingStyle.id,
+                                    appIconColorMode = pendingIconColorMode
+                                )
                             )
-                            DesktopIconSyncManager.applyLauncherIconAlias(context, pendingStyle)
+                            DesktopIconSyncManager.applyLauncherIconAlias(
+                                context = context,
+                                style = pendingStyle,
+                                colorMode = pendingIconColorMode
+                            )
                             delay(150L)
                             DesktopIconSyncManager.restartApp(context)
                         }
@@ -3574,11 +3675,12 @@ fun AppearanceIconShortcutSettingsScreen(
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { showShortcutPermissionDialog = false }) {
+                    TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showShortcutPermissionDialog = false }) {
                         Text("取消")
                     }
                     TextButton(
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             showShortcutPermissionDialog = false
                             showShortcutCustomDialog = true
                         },
@@ -3591,6 +3693,7 @@ fun AppearanceIconShortcutSettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         showShortcutPermissionDialog = false
                         val opened = DesktopIconSyncManager.openShortcutPermissionSettings(context)
                         desktopSyncFeedback = if (opened) {
@@ -3614,12 +3717,12 @@ fun AppearanceIconShortcutSettingsScreen(
         val liveTertiary = MaterialTheme.colorScheme.tertiary
 
         val customSeedColor = Color(shortcutCustomColorArgb.toInt())
-        val effectivePrimary = if (shortcutUseThemeColor) livePrimary else customSeedColor
-        val effectiveContainer = if (shortcutUseThemeColor) liveContainer else customSeedColor.copy(alpha = 0.22f)
-        val effectiveOnPrimary = if (shortcutUseThemeColor) liveOnPrimary else {
+        val effectivePrimary = if (!shortcutUseCustomHex) livePrimary else customSeedColor
+        val effectiveContainer = if (!shortcutUseCustomHex) liveContainer else customSeedColor.copy(alpha = 0.22f)
+        val effectiveOnPrimary = if (!shortcutUseCustomHex) liveOnPrimary else {
             if (customSeedColor.luminance() > 0.45f) Color(0xFF101413) else Color.White
         }
-        val effectiveTertiary = if (shortcutUseThemeColor) liveTertiary else customSeedColor
+        val effectiveTertiary = if (!shortcutUseCustomHex) liveTertiary else customSeedColor
 
         AlertDialog(
             onDismissRequest = { showShortcutCustomDialog = false },
@@ -3631,10 +3734,9 @@ fun AppearanceIconShortcutSettingsScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "保留原有桌面图标的同时，额外添加一个可自定义名称、相册图片或矢量风格的桌面快捷方式。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    DismissibleHintBanner(
+                        tipId = com.example.model.FeatureTipsCatalog.ICON_STYLE_ADAPTIVE_HINT,
+                        text = "保留原有桌面图标的同时，额外添加一个可自定义名称、相册图片或莫奈/主题自定义配色的桌面快捷方式"
                     )
 
                     OutlinedTextField(
@@ -3678,7 +3780,12 @@ fun AppearanceIconShortcutSettingsScreen(
                                 AppBrandIconAvatar(
                                     styleId = shortcutCustomStyleId,
                                     size = 52.dp,
-                                    cornerDp = 12.dp
+                                    cornerDp = 12.dp,
+                                    colorMode = if (shortcutUseCustomHex) AppIconColorMode.THEME_CUSTOM else shortcutColorMode,
+                                    overridePrimaryColor = if (shortcutUseCustomHex) effectivePrimary else null,
+                                    overrideContainerColor = if (shortcutUseCustomHex) effectiveContainer else null,
+                                    overrideOnPrimaryColor = if (shortcutUseCustomHex) effectiveOnPrimary else null,
+                                    overrideTertiaryColor = if (shortcutUseCustomHex) effectiveTertiary else null
                                 )
                             }
 
@@ -3693,7 +3800,7 @@ fun AppearanceIconShortcutSettingsScreen(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     OutlinedButton(
-                                        onClick = { shortcutImagePickerLauncher.launch("image/*") },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  shortcutImagePickerLauncher.launch("image/*") },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         modifier = Modifier.testTag("shortcut_pick_gallery_image_button")
                                     ) {
@@ -3704,6 +3811,7 @@ fun AppearanceIconShortcutSettingsScreen(
                                     if (pickedBmp != null) {
                                         TextButton(
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 shortcutCustomPhotoBitmap = null
                                                 shortcutPhotoError = null
                                             },
@@ -3731,27 +3839,52 @@ fun AppearanceIconShortcutSettingsScreen(
                             AppIconStyle.entries.forEach { st ->
                                 FilterChip(
                                     selected = shortcutCustomStyleId.equals(st.id, ignoreCase = true),
-                                    onClick = { shortcutCustomStyleId = st.id },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  shortcutCustomStyleId = st.id },
                                     label = { Text(st.label) }
                                 )
                             }
                         }
 
                         Text("快捷方式图标配色", style = MaterialTheme.typography.labelLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             FilterChip(
-                                selected = shortcutUseThemeColor,
-                                onClick = { shortcutUseThemeColor = true },
-                                label = { Text("跟随当前主题色") }
+                                selected = !shortcutUseCustomHex && shortcutColorMode == AppIconColorMode.CLASSIC,
+                                onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
+                                    shortcutUseCustomHex = false
+                                    shortcutColorMode = AppIconColorMode.CLASSIC
+                                },
+                                label = { Text("经典配色") }
                             )
                             FilterChip(
-                                selected = !shortcutUseThemeColor,
-                                onClick = { shortcutUseThemeColor = false },
-                                label = { Text("自定义图标色") }
+                                selected = !shortcutUseCustomHex && shortcutColorMode == AppIconColorMode.MONET,
+                                onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
+                                    shortcutUseCustomHex = false
+                                    shortcutColorMode = AppIconColorMode.MONET
+                                },
+                                label = { Text("莫奈取色") }
+                            )
+                            FilterChip(
+                                selected = !shortcutUseCustomHex && shortcutColorMode == AppIconColorMode.THEME_CUSTOM,
+                                onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
+                                    shortcutUseCustomHex = false
+                                    shortcutColorMode = AppIconColorMode.THEME_CUSTOM
+                                },
+                                label = { Text("跟随主题色") }
+                            )
+                            FilterChip(
+                                selected = shortcutUseCustomHex,
+                                onClick = { com.example.ui.theme.AppHaptics.click();  shortcutUseCustomHex = true },
+                                label = { Text("自选色盘") }
                             )
                         }
 
-                        if (!shortcutUseThemeColor) {
+                        if (shortcutUseCustomHex) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -3773,7 +3906,7 @@ fun AppearanceIconShortcutSettingsScreen(
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }
-                                OutlinedButton(onClick = { showShortcutColorPicker = true }) {
+                                OutlinedButton(onClick = { com.example.ui.theme.AppHaptics.click();  showShortcutColorPicker = true }) {
                                     Text("选取颜色")
                                 }
                             }
@@ -3782,7 +3915,7 @@ fun AppearanceIconShortcutSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showShortcutCustomDialog = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showShortcutCustomDialog = false }) {
                     Text("取消")
                 }
             },
@@ -3790,7 +3923,10 @@ fun AppearanceIconShortcutSettingsScreen(
                 val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         showShortcutCustomDialog = false
+                        val useAdaptiveXml = !shortcutUseCustomHex &&
+                            (shortcutColorMode == AppIconColorMode.CLASSIC || shortcutColorMode == AppIconColorMode.MONET)
                         val (ok, msg) = DesktopIconSyncManager.pinCustomDesktopShortcut(
                             context = context,
                             customName = shortcutCustomName,
@@ -3800,8 +3936,9 @@ fun AppearanceIconShortcutSettingsScreen(
                             onPrimaryColor = effectiveOnPrimary,
                             tertiaryColor = effectiveTertiary,
                             customImageBitmap = shortcutCustomPhotoBitmap,
-                            useAdaptiveResource = shortcutUseThemeColor,
-                            isDarkTheme = isDarkTheme
+                            useAdaptiveResource = useAdaptiveXml,
+                            isDarkTheme = isDarkTheme,
+                            colorMode = shortcutColorMode
                         )
                         desktopSyncFeedback = msg
                         if (!ok) {
@@ -3822,7 +3959,7 @@ fun AppearanceIconShortcutSettingsScreen(
             onDismiss = { showShortcutColorPicker = false },
             onConfirm = { argb ->
                 shortcutCustomColorArgb = argb
-                shortcutUseThemeColor = false
+                shortcutUseCustomHex = true
                 showShortcutColorPicker = false
             }
         )

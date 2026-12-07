@@ -255,7 +255,7 @@ fun SmartDeduplicationScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                 trailingIcon = if (searchQuery.isNotEmpty()) {
                                     {
-                                        IconButton(onClick = { searchQuery = "" }) {
+                                        IconButton(onClick = { com.example.ui.theme.AppHaptics.click();  searchQuery = "" }) {
                                             Icon(Icons.Rounded.Close, contentDescription = "清空搜索")
                                         }
                                     }
@@ -278,6 +278,7 @@ fun SmartDeduplicationScreen(
                                     FilterChip(
                                         selected = customWindowSeconds == winSeconds,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             customWindowSeconds = winSeconds
                                             customErrorText = null
                                             when {
@@ -323,24 +324,25 @@ fun SmartDeduplicationScreen(
                                 )
                                 FilterChip(
                                     selected = customUnitMode == 0,
-                                    onClick = { customUnitMode = 0 },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  customUnitMode = 0 },
                                     label = { Text("秒") },
                                     modifier = Modifier.testTag("dedup_unit_seconds")
                                 )
                                 FilterChip(
                                     selected = customUnitMode == 1,
-                                    onClick = { customUnitMode = 1 },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  customUnitMode = 1 },
                                     label = { Text("分") },
                                     modifier = Modifier.testTag("dedup_unit_minutes")
                                 )
                                 FilterChip(
                                     selected = customUnitMode == 2,
-                                    onClick = { customUnitMode = 2 },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  customUnitMode = 2 },
                                     label = { Text("时") },
                                     modifier = Modifier.testTag("dedup_unit_hours")
                                 )
                                 OutlinedButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val num = customValueInput.trim().toIntOrNull()
                                         val maxSeconds = (SmartDeduplicator.MAX_SHORT_WINDOW_MILLIS / 1_000L).toInt()
                                         if (num == null || num <= 0) {
@@ -382,14 +384,14 @@ fun SmartDeduplicationScreen(
                             ) {
                                 FilterChip(
                                     selected = requireMerchantSimilarity,
-                                    onClick = { requireMerchantSimilarity = !requireMerchantSimilarity },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  requireMerchantSimilarity = !requireMerchantSimilarity },
                                     label = { Text("交易对象相似") },
                                     modifier = Modifier.testTag("dedup_require_merchant_similarity_chip")
                                 )
                                 DeduplicationChannelFilter.entries.forEach { cf ->
                                     FilterChip(
                                         selected = channelFilter == cf,
-                                        onClick = { channelFilter = cf },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  channelFilter = cf },
                                         label = { Text(cf.label) },
                                         modifier = Modifier.testTag("dedup_channel_${cf.name}")
                                     )
@@ -404,6 +406,7 @@ fun SmartDeduplicationScreen(
                                 if (visibleGroups.isNotEmpty()) {
                                     OutlinedButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val visibleSuggested = visibleGroups.flatMap { group ->
                                                 group.items.filter { it.id != group.suggestedKeepId }.map { it.id }
                                             }.toSet()
@@ -417,6 +420,7 @@ fun SmartDeduplicationScreen(
                                     }
                                     OutlinedButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedDeleteIds = (selectedDeleteIds - visibleItemIds) + (visibleItemIds - selectedDeleteIds)
                                         },
                                         modifier = Modifier.testTag("dedup_invert_selection_button")
@@ -425,6 +429,7 @@ fun SmartDeduplicationScreen(
                                     }
                                     OutlinedButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedDeleteIds = selectedDeleteIds - visibleItemIds
                                         },
                                         modifier = Modifier.testTag("dedup_clear_selection_button")
@@ -434,6 +439,7 @@ fun SmartDeduplicationScreen(
                                     val visibleSelectedIds = selectedDeleteIds.intersect(visibleItemIds)
                                     OutlinedButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val targets = if (visibleSelectedIds.isNotEmpty()) visibleSelectedIds else visibleItemIds
                                             selectedDeleteIds = selectedDeleteIds - targets
                                             viewModel.excludeTransactionsFromDedup(targets)
@@ -453,7 +459,7 @@ fun SmartDeduplicationScreen(
                                 }
                                 if (excludedTransactions.isNotEmpty()) {
                                     OutlinedButton(
-                                        onClick = { showExcludedManagerDialog = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showExcludedManagerDialog = true },
                                         modifier = Modifier.testTag("dedup_manage_excluded_button")
                                     ) {
                                         Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -592,7 +598,7 @@ fun SmartDeduplicationScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { showConfirmTransferDialog = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showConfirmTransferDialog = true },
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
@@ -603,7 +609,7 @@ fun SmartDeduplicationScreen(
                                 Text("改为不计收支转账", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Button(
-                                onClick = { showConfirmDeleteDialog = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showConfirmDeleteDialog = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = ExpenseCoral),
                                 modifier = Modifier
                                     .weight(1f)
@@ -631,6 +637,7 @@ fun SmartDeduplicationScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.deleteTransactions(selectedDeleteIds)
                         selectedDeleteIds = emptySet()
                         showConfirmDeleteDialog = false
@@ -642,7 +649,7 @@ fun SmartDeduplicationScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmDeleteDialog = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showConfirmDeleteDialog = false }) {
                     Text("取消")
                 }
             }
@@ -659,6 +666,7 @@ fun SmartDeduplicationScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.convertTransactionsToNonCountingTransfer(selectedDeleteIds)
                         selectedDeleteIds = emptySet()
                         showConfirmTransferDialog = false
@@ -669,7 +677,7 @@ fun SmartDeduplicationScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmTransferDialog = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showConfirmTransferDialog = false }) {
                     Text("取消")
                 }
             }
@@ -694,10 +702,9 @@ fun SmartDeduplicationScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "以下账单不会再出现在智能去重候选组中，点击右侧可随时恢复参与去重：",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.example.ui.components.DismissibleHintBanner(
+                            tipId = com.example.model.FeatureTipsCatalog.DEDUP_IGNORED_HINT,
+                            text = "以下账单不会再出现在智能去重候选组中，点击右侧可随时恢复参与去重："
                         )
                         excludedTransactions.forEach { tx ->
                             Surface(
@@ -730,6 +737,7 @@ fun SmartDeduplicationScreen(
                                     }
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.restoreExcludedDedupTransactions(listOf(tx.id))
                                         },
                                         modifier = Modifier.testTag("dedup_restore_excluded_${tx.id}")
@@ -746,6 +754,7 @@ fun SmartDeduplicationScreen(
                 if (excludedTransactions.isNotEmpty()) {
                     TextButton(
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             viewModel.restoreExcludedDedupTransactions(excludedTransactions.map { it.id })
                             showExcludedManagerDialog = false
                         },
@@ -756,7 +765,7 @@ fun SmartDeduplicationScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = { showExcludedManagerDialog = false }) {
+                Button(onClick = { com.example.ui.theme.AppHaptics.click();  showExcludedManagerDialog = false }) {
                     Text("关闭")
                 }
             }
@@ -963,7 +972,7 @@ private fun DuplicateGroupCard(
                     ) {
                         Checkbox(
                             checked = markedForDelete,
-                            onCheckedChange = { onToggleItem(tx.id) }
+                            onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  onToggleItem(tx.id) }
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -1025,13 +1034,13 @@ private fun DuplicateGroupCard(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             TextButton(
-                                onClick = { onKeepOnlyThis(tx.id) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onKeepOnlyThis(tx.id) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text("仅留此条", style = MaterialTheme.typography.labelSmall)
                             }
                             TextButton(
-                                onClick = { onExcludeItem(tx.id) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onExcludeItem(tx.id) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.testTag("dedup_exclude_item_${tx.id}")
                             ) {
@@ -1052,14 +1061,14 @@ private fun DuplicateGroupCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
-                    onClick = onExcludeGroup,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onExcludeGroup() },
                     modifier = Modifier.testTag("dedup_exclude_group_${group.groupId}")
                 ) {
                     Icon(AppIcons.VisibilityOff, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("标记本组排除去重", style = MaterialTheme.typography.labelMedium)
                 }
-                TextButton(onClick = onIgnoreGroup) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onIgnoreGroup() }) {
                     Text("取消本组勾选", style = MaterialTheme.typography.labelMedium)
                 }
             }

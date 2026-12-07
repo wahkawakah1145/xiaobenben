@@ -588,6 +588,40 @@ enum class CustomPaletteStyle(val label: String, val description: String) {
     }
 }
 
+enum class AppIconColorMode(
+    val id: String,
+    val label: String,
+    val description: String
+) {
+    CLASSIC("classic", "经典配色", "使用该风格原版亮暗自适应配色"),
+    MONET("monet", "莫奈取色", "随系统壁纸动态提取莫奈配色"),
+    THEME_CUSTOM("theme_custom", "跟随主题色", "按当前应用主题色或自定义主色渲染");
+
+    companion object {
+        fun fromId(id: String?): AppIconColorMode =
+            entries.firstOrNull {
+                it.id.equals(id?.trim(), ignoreCase = true) ||
+                    it.name.equals(id?.trim(), ignoreCase = true)
+            } ?: CLASSIC
+    }
+}
+
+enum class TipRotationMode(
+    val id: String,
+    val label: String
+) {
+    SEQUENTIAL("sequential", "顺序轮换"),
+    RANDOM("random", "随机展示");
+
+    companion object {
+        fun fromRaw(raw: String?): TipRotationMode =
+            entries.firstOrNull {
+                it.id.equals(raw?.trim(), ignoreCase = true) ||
+                    it.name.equals(raw?.trim(), ignoreCase = true)
+            } ?: SEQUENTIAL
+    }
+}
+
 enum class AppIconStyle(
     val id: String,
     val label: String,
@@ -702,6 +736,7 @@ data class AppearanceSettings(
     val showParseBadge: Boolean = true,
     val tipTagText: String = "",
     val customTipsRaw: String = "",
+    val tipRotationMode: TipRotationMode = TipRotationMode.SEQUENTIAL,
     val tabClickAnimation: TabClickAnimationStyle = TabClickAnimationStyle.SLIDE,
     val predictiveBackEnabled: Boolean = true,
     val predictiveBackStyle: PredictiveBackStyle = PredictiveBackStyle.SYSTEM_SCALE,
@@ -718,6 +753,7 @@ data class AppearanceSettings(
     val analyticsPieSizeDp: Int = 220,
     val analyticsPullCalendarDistanceDp: Int = 260,
     val appIconStyleId: String = AppIconStyle.EMERALD.id,
+    val appIconColorMode: AppIconColorMode = AppIconColorMode.CLASSIC,
     val iconVisualStyle: IconVisualStyle = IconVisualStyle.FILLED,
     val oledPureBlack: Boolean = false,
     val showBooksTab: Boolean = true,
@@ -772,6 +808,29 @@ object FeatureTipsCatalog {
     const val BILL_FIELDS_ORDER = "bill_fields_order"
     const val LOCAL_BACKUP_ENCRYPTION = "local_backup_encryption"
     const val APP_LIST_PERMISSION = "app_list_permission"
+    const val TREND_CHART_SCRUB = "trend_chart_scrub"
+    const val EDITOR_LONG_PRESS_MULTISELECT = "editor_long_press_multiselect"
+    const val EDITOR_SIMILAR_MATCH = "editor_similar_match"
+    const val BATCH_EDIT_HINT = "batch_edit_hint"
+    const val EXPORT_PRIVACY_HINT = "export_privacy_hint"
+    const val EXPORT_INTRO_HINT = "export_intro_hint"
+    const val LOCAL_BACKUP_REMINDER_HINT = "local_backup_reminder_hint"
+    const val AI_ONLINE_API_HINT = "ai_online_api_hint"
+    const val AI_TUNING_ENTRY_HINT = "ai_tuning_entry_hint"
+    const val STORAGE_MAINTENANCE_HINT = "storage_maintenance_hint"
+    const val EXCHANGE_RATE_GUIDE = "exchange_rate_guide"
+    const val ICON_STYLE_ADAPTIVE_HINT = "icon_style_adaptive_hint"
+    const val APPEARANCE_OPTION_HINTS = "appearance_option_hints"
+    const val MONITORED_APPS_EXTRA_HINT = "monitored_apps_extra_hint"
+    const val PERMISSIONS_SHORTCUT_HINT = "permissions_shortcut_hint"
+    const val BILL_FIELDS_DETAIL_HINT = "bill_fields_detail_hint"
+    const val CATEGORY_CHANNEL_DISPLAY_HINT = "category_channel_display_hint"
+    const val ANALYTICS_MULTI_CHANNEL_HINT = "analytics_multi_channel_hint"
+    const val ABOUT_PROJECT_HINT = "about_project_hint"
+    const val BOOKS_USAGE_HINT = "books_usage_hint"
+    const val NOTIFICATION_LOG_HINT = "notification_log_hint"
+    const val DEDUP_IGNORED_HINT = "dedup_ignored_hint"
+    const val SETTINGS_SEARCH_HINT = "settings_search_hint"
 
     val allTips: List<FeatureTipSpec> = listOf(
         FeatureTipSpec(
@@ -868,6 +927,121 @@ object FeatureTipsCatalog {
             id = APP_LIST_PERMISSION,
             title = "读取应用列表权限提示",
             shortText = "若应用列表不完整，点此前往系统权限管理页开启「读取应用列表」权限"
+        ),
+        FeatureTipSpec(
+            id = TREND_CHART_SCRUB,
+            title = "收支趋势图交互说明",
+            shortText = "按住图表左右滑动可查看任意时间点精确坐标，支持切换所有时间与年/月/日/时/分坐标精度"
+        ),
+        FeatureTipSpec(
+            id = EDITOR_LONG_PRESS_MULTISELECT,
+            title = "编辑账单长按多选提示",
+            shortText = "长按任意支付渠道或分类标签即可开启 1:n 多选组合，再点选其他标签拼接复合场景"
+        ),
+        FeatureTipSpec(
+            id = EDITOR_SIMILAR_MATCH,
+            title = "相似账单联动修改说明",
+            shortText = "按商户/商品/渠道/分类等条件查找同特征账单，并勾选需要一键同步的字段"
+        ),
+        FeatureTipSpec(
+            id = BATCH_EDIT_HINT,
+            title = "批量编辑提示",
+            shortText = "保持「不修改」的字段将保留原记录不变"
+        ),
+        FeatureTipSpec(
+            id = EXPORT_PRIVACY_HINT,
+            title = "导出明文文件隐私提示",
+            shortText = "导出的 CSV / XLSX / JSON 为明文未加密格式，包含财务敏感信息，请妥善保管；长期归档建议使用加密本地备份"
+        ),
+        FeatureTipSpec(
+            id = EXPORT_INTRO_HINT,
+            title = "账单导出功能说明",
+            shortText = "支持导出全部账单或指定账本为 CSV / XLSX / JSON，可选附带完整收支分析文本"
+        ),
+        FeatureTipSpec(
+            id = LOCAL_BACKUP_REMINDER_HINT,
+            title = "备份提醒与密码说明",
+            shortText = "到达设定周期后发送横幅与响铃震动通知；本地备份默认 AES-256-GCM 加密，可选自定义密码加强保护"
+        ),
+        FeatureTipSpec(
+            id = AI_ONLINE_API_HINT,
+            title = "在线 AI 接口说明",
+            shortText = "支持填入任意 OpenAI 兼容接口（DeepSeek、硅基流动、通义千问、OpenAI 或自建网关），密钥仅保存在本地"
+        ),
+        FeatureTipSpec(
+            id = AI_TUNING_ENTRY_HINT,
+            title = "AI 调参与测试入口说明",
+            shortText = "大模型参数调节、对话测试、账单解析验证与内存释放"
+        ),
+        FeatureTipSpec(
+            id = STORAGE_MAINTENANCE_HINT,
+            title = "数据库空间回收与清理说明",
+            shortText = "已启用 SQLite 增量空间回收与 WAL 归档收缩；清理历史原文仅删除冗长通知文本，金额与分类完整保留"
+        ),
+        FeatureTipSpec(
+            id = EXCHANGE_RATE_GUIDE,
+            title = "汇率接口与外币说明",
+            shortText = "兼容标准 JSON 汇率格式与非 CNY 基准交叉换算；默认启用 5 种常用外币，其余可随时增删"
+        ),
+        FeatureTipSpec(
+            id = ICON_STYLE_ADAPTIVE_HINT,
+            title = "桌面图标色彩与快捷方式说明",
+            shortText = "全部图标风格均支持亮暗自适应、系统莫奈取色与跟随主题色渲染，亦支持创建自定义桌面快捷方式"
+        ),
+        FeatureTipSpec(
+            id = APPEARANCE_OPTION_HINTS,
+            title = "个性化选项功能说明",
+            shortText = "包含主页分页加载、隐藏账本页、纯黑深色、DPI 缩放、调色盘、触感反馈与预测性返回等辅助说明"
+        ),
+        FeatureTipSpec(
+            id = MONITORED_APPS_EXTRA_HINT,
+            title = "监听应用与包名说明",
+            shortText = "默认监听微信、支付宝、短信与各大银行；可开启严格过滤或手动输入应用包名加入监听"
+        ),
+        FeatureTipSpec(
+            id = PERMISSIONS_SHORTCUT_HINT,
+            title = "系统权限与 Root 保活说明",
+            shortText = "快捷进入系统权限页集中管理通知、桌面快捷方式、自启动与省电策略；Root 保活通过 su 维持后台常驻"
+        ),
+        FeatureTipSpec(
+            id = BILL_FIELDS_DETAIL_HINT,
+            title = "账单可选字段折叠与 AI 提取说明",
+            shortText = "关闭折叠则直接在账单详情与编辑主区域展示；开启 AI 提取将在解析账单时尝试识别该字段"
+        ),
+        FeatureTipSpec(
+            id = CATEGORY_CHANNEL_DISPLAY_HINT,
+            title = "分类与渠道显示及图标说明",
+            shortText = "子类/子渠道原名显示不修改原始账单；更换图标或恢复默认集合均即时生效且支持撤回"
+        ),
+        FeatureTipSpec(
+            id = ANALYTICS_MULTI_CHANNEL_HINT,
+            title = "多渠道组合拆分统计说明",
+            shortText = "组合支付已按「| / &」拆分分别统计 · 点击图例筛选明细"
+        ),
+        FeatureTipSpec(
+            id = ABOUT_PROJECT_HINT,
+            title = "关于页更新与开源提示",
+            shortText = "监听 GitHub Release 最新版本（仅手动检查更新）；点击开发者或协议卡片可跳转查看详情"
+        ),
+        FeatureTipSpec(
+            id = BOOKS_USAGE_HINT,
+            title = "多账本归属与分享说明",
+            shortText = "支持单笔账单归属多个账本；复制分析报告为纯文本摘要，便于直接粘贴分享"
+        ),
+        FeatureTipSpec(
+            id = NOTIFICATION_LOG_HINT,
+            title = "通知日志记录策略说明",
+            shortText = "开启通知使用权后，所选监听应用的通知会按当前保留策略记录于此，支持规则或 AI 重新解析"
+        ),
+        FeatureTipSpec(
+            id = DEDUP_IGNORED_HINT,
+            title = "智能去重忽略名单说明",
+            shortText = "已忽略账单不再出现在去重候选组中，点击右侧可随时恢复参与去重"
+        ),
+        FeatureTipSpec(
+            id = SETTINGS_SEARCH_HINT,
+            title = "设置搜索关键词提示",
+            shortText = "可尝试搜索：预算、分类、渠道、账单字段、通知日志、去重、汇率、AI、备份、导出、个性化、触感、DPI、图标、权限"
         )
     )
 }

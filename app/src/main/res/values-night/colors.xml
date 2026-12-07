@@ -3,6 +3,8 @@
     <!-- Fallback dark Monet palette for Android 11 (API 30); Android 12+ uses values-night-v31 -->
     <color name="monet_icon_bg">#FF103429</color>
     <color name="monet_icon_fg">#FF9AF5D8</color>
+    <color name="monet_icon_fg_soft">#FF7AD1B8</color>
+    <color name="monet_icon_accent">#FF6BE6C4</color>
 
     <!-- Dynamic Light/Dark Adaptive Launcher Icon Tokens (Dark Mode - High Contrast) -->
     <color name="launcher_default_bg">#FF091815</color>

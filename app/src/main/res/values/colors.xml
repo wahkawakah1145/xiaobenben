@@ -9,6 +9,8 @@
     <color name="white">#FFFFFFFF</color>
     <color name="monet_icon_bg">#FFC2F0DF</color>
     <color name="monet_icon_fg">#FF0A5C47</color>
+    <color name="monet_icon_fg_soft">#FF2E6F5E</color>
+    <color name="monet_icon_accent">#FF0E7C66</color>
 
     <!-- Dynamic Light/Dark Adaptive Launcher Icon Tokens (Light Mode - High Contrast) -->
     <color name="launcher_default_bg">#FF086350</color>

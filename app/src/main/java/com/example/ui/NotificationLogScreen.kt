@@ -160,14 +160,14 @@ fun NotificationLogScreen(
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     IconButton(
-                                        onClick = { viewModel.loadNotificationLogs(searchQuery) },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.loadNotificationLogs(searchQuery) },
                                         modifier = Modifier.testTag("notification_log_refresh_button")
                                     ) {
                                         Icon(Icons.Rounded.Refresh, contentDescription = "刷新日志")
                                     }
                                     OutlinedButton(
                                         enabled = totalCount > 0,
-                                        onClick = { showClearConfirm = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showClearConfirm = true },
                                         modifier = Modifier.testTag("notification_log_clear_button")
                                     ) {
                                         Text("清空")
@@ -190,6 +190,7 @@ fun NotificationLogScreen(
                                     FilterChip(
                                         selected = settings.notificationLogMaxCount == countVal,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.updateNotificationLogRetention(
                                                 maxCount = countVal,
                                                 maxDays = settings.notificationLogMaxDays
@@ -214,6 +215,7 @@ fun NotificationLogScreen(
                                     FilterChip(
                                         selected = settings.notificationLogMaxDays == daysVal,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.updateNotificationLogRetention(
                                                 maxCount = settings.notificationLogMaxCount,
                                                 maxDays = daysVal
@@ -242,6 +244,7 @@ fun NotificationLogScreen(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     searchQuery = ""
                                     viewModel.loadNotificationLogs("")
                                 }
@@ -288,10 +291,9 @@ fun NotificationLogScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Text(
-                                text = "开启通知使用权后，系统接收到的每一条通知都会按当前保留策略记录于此。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.NOTIFICATION_LOG_HINT,
+                                text = "开启通知使用权后，系统接收到的每一条通知都会按当前保留策略记录于此。"
                             )
                         }
                     }
@@ -394,6 +396,7 @@ fun NotificationLogScreen(
                                     OutlinedButton(
                                         enabled = forcingAiLogId == null,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.reRecognizeNotificationLogWithRules(log)
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -410,6 +413,7 @@ fun NotificationLogScreen(
                                     FilledTonalButton(
                                         enabled = forcingAiLogId == null,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.forceAiRecognizeNotificationLog(context, log)
                                         },
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
@@ -442,7 +446,7 @@ fun NotificationLogScreen(
                     item(key = "logs_load_more") {
                         OutlinedButton(
                             enabled = !logsState.isLoading,
-                            onClick = { viewModel.loadMoreNotificationLogs() },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.loadMoreNotificationLogs() },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -512,6 +516,7 @@ fun NotificationLogScreen(
                         OutlinedButton(
                             enabled = forcingAiLogId == null,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 viewModel.reRecognizeNotificationLogWithRules(log) { result ->
                                     if (result.isSuccess) {
                                         selectedLog = null
@@ -533,6 +538,7 @@ fun NotificationLogScreen(
                         Button(
                             enabled = forcingAiLogId == null,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 viewModel.forceAiRecognizeNotificationLog(context, log) { result ->
                                     if (result.isSuccess) {
                                         selectedLog = null
@@ -567,6 +573,7 @@ fun NotificationLogScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                         val clip = buildString {
                             append(log.title)
@@ -581,7 +588,7 @@ fun NotificationLogScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedLog = null }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  selectedLog = null }) {
                     Text("关闭")
                 }
             }
@@ -594,11 +601,12 @@ fun NotificationLogScreen(
             title = { Text("清空全部通知日志？") },
             text = { Text("将删除当前已保存的 $totalCount 条通知读取日志（不会影响已入账的账单数据）。") },
             dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showClearConfirm = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.clearAllNotificationLogs()
                         showClearConfirm = false
                     },

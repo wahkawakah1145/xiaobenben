@@ -176,7 +176,7 @@ fun ParserHubScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = onOpenMonitoredApps,
+                            onClick = { com.example.ui.theme.AppHaptics.click(); onOpenMonitoredApps() },
                             modifier = Modifier.testTag("parser_open_monitored_apps_button")
                         ) {
                             Text("去选择")
@@ -222,7 +222,7 @@ fun ParserHubScreen(
                             )
                         }
                         OutlinedButton(
-                            onClick = onOpenNotificationLogs,
+                            onClick = { com.example.ui.theme.AppHaptics.click(); onOpenNotificationLogs() },
                             modifier = Modifier.testTag("parser_open_notification_logs_button")
                         ) {
                             Text("查看日志")
@@ -260,6 +260,7 @@ fun ParserHubScreen(
                             ChinaPaymentCatalog.channels.take(8).forEach { sample ->
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         titleInput = sample.sampleNotificationTitle
                                         bodyInput = sample.sampleNotificationBody
                                         selectedPackage = sample.packageNames.firstOrNull() ?: "com.android.mms"
@@ -305,6 +306,7 @@ fun ParserHubScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     viewModel.analyzeNotificationText(
                                         packageName = selectedPackage,
                                         title = titleInput,
@@ -324,6 +326,7 @@ fun ParserHubScreen(
 
                             Button(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     viewModel.analyzeWithConfiguredAi(
                                         context = context,
                                         packageName = selectedPackage,
@@ -344,6 +347,7 @@ fun ParserHubScreen(
 
                         OutlinedButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 if (!isListenerEnabled) {
                                     onShowMessage("请先开启通知读取权限")
                                     NotificationBridge.openNotificationListenerSettings(context)
@@ -390,6 +394,7 @@ fun ParserHubScreen(
                                             )
                                             OutlinedButton(
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     viewModel.enqueueInquiryFromTestBench(
                                                         packageName = selectedPackage,
                                                         title = titleInput,
@@ -487,6 +492,7 @@ fun ParserHubScreen(
                                                 if (result.needsInquiry) {
                                                     OutlinedButton(
                                                         onClick = {
+                                                            com.example.ui.theme.AppHaptics.click()
                                                             viewModel.enqueueInquiryFromTestBench(
                                                                 packageName = selectedPackage,
                                                                 title = state.rawTitle,
@@ -501,6 +507,7 @@ fun ParserHubScreen(
                                                 }
                                                 Button(
                                                     onClick = {
+                                                        com.example.ui.theme.AppHaptics.click()
                                                         viewModel.saveParsedResult(
                                                             parsed = result,
                                                             rawTitle = state.rawTitle,
@@ -546,11 +553,11 @@ fun ParserHubScreen(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { viewModel.resetDefaultRules() }) {
+                        TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.resetDefaultRules() }) {
                             Text("恢复默认")
                         }
                         TextButton(
-                            onClick = { showCreateRuleDialog = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  showCreateRuleDialog = true },
                             modifier = Modifier.testTag("add_custom_rule_button")
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -612,7 +619,7 @@ fun ParserHubScreen(
                         ) {
                             Text("最近捕捉日志", style = MaterialTheme.typography.titleMedium)
                             TextButton(
-                                onClick = onOpenNotificationLogs,
+                                onClick = { com.example.ui.theme.AppHaptics.click(); onOpenNotificationLogs() },
                                 modifier = Modifier.testTag("parser_recent_logs_view_all")
                             ) {
                                 Text("查看全部 ($persistedLogCount)")
@@ -782,7 +789,7 @@ private fun CustomRuleCard(
                 )
             }
             IconButton(
-                onClick = onEdit,
+                onClick = { com.example.ui.theme.AppHaptics.click(); onEdit() },
                 modifier = Modifier.testTag("edit_rule_button_${rule.id}")
             ) {
                 Icon(
@@ -795,7 +802,7 @@ private fun CustomRuleCard(
                 checked = rule.enabled,
                 onCheckedChange = onToggle
             )
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDelete() }) {
                 Icon(
                     imageVector = AppIcons.DeleteOutline,
                     contentDescription = "删除规则",
@@ -895,7 +902,7 @@ private fun CustomRuleEditorDialog(
                     com.example.model.NumberFormatStyle.entries.forEach { style ->
                         FilterChip(
                             selected = numberStyle == style,
-                            onClick = { numberStyle = style },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  numberStyle = style },
                             label = { Text(style.label) }
                         )
                     }
@@ -905,7 +912,7 @@ private fun CustomRuleEditorDialog(
                     typeChoices.forEach { (code, label) ->
                         FilterChip(
                             selected = defaultType.equals(code, ignoreCase = true),
-                            onClick = { defaultType = code },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  defaultType = code },
                             label = { Text(label) }
                         )
                     }
@@ -916,7 +923,7 @@ private fun CustomRuleEditorDialog(
                     categoryChoices.forEach { cat ->
                         FilterChip(
                             selected = category == cat,
-                            onClick = { category = cat },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  category = cat },
                             label = { Text(cat) }
                         )
                     }
@@ -929,6 +936,7 @@ private fun CustomRuleEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     if (name.isBlank() || keyword.isBlank() || channel.isBlank()) {
                         errorText = "请完整填写规则名称、关键词和渠道"
                         return@Button
@@ -951,7 +959,7 @@ private fun CustomRuleEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) { Text("取消") }
         }
     )
 }

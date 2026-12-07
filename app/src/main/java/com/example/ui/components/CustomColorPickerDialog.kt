@@ -328,12 +328,13 @@ fun CustomColorPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                         Text("取消")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             val finalArgb = (liveColor.toArgb().toLong() and 0x00FFFFFFL) or 0xFF000000L
                             onConfirm(finalArgb)
                         },

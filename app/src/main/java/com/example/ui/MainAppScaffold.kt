@@ -281,6 +281,29 @@ fun AppNavigation(
             val settingsHighlight by viewModel.settingsHighlightTarget.collectAsStateWithLifecycle()
 
             val appHaptics = com.example.ui.theme.rememberAppHaptics(appearance)
+            val hapticFeedbackBridge = remember(appHaptics) {
+                com.example.ui.theme.AppHapticFeedbackBridge(appHaptics)
+            }
+            val baseIndication = androidx.compose.foundation.LocalIndication.current
+            val hapticIndication = remember(baseIndication) {
+                if (baseIndication is androidx.compose.foundation.IndicationNodeFactory) {
+                    com.example.ui.theme.AppHapticIndicationNodeFactory(baseIndication)
+                } else {
+                    baseIndication
+                }
+            }
+            val featureTipHost = remember(appearance, viewModel) {
+                com.example.ui.components.FeatureTipHostState(
+                    appearance = appearance,
+                    onDismissTip = { tipId -> viewModel.dismissFeatureTip(tipId) }
+                )
+            }
+            androidx.compose.runtime.DisposableEffect(appHaptics) {
+                com.example.ui.theme.AppHaptics.attach(appHaptics)
+                onDispose {
+                    com.example.ui.theme.AppHaptics.detach(appHaptics)
+                }
+            }
             val hierarchyDisplay = remember(
                 settings.categoryParentMap,
                 settings.categoryShowChildren,
@@ -299,7 +322,10 @@ fun AppNavigation(
                 com.example.ui.components.LocalCategoryIcons provides settings.categoryIcons,
                 com.example.ui.components.LocalBillFieldsConfig provides settings.billFieldsConfig,
                 com.example.ui.components.LocalHierarchyDisplay provides hierarchyDisplay,
+                com.example.ui.components.LocalFeatureTipHost provides featureTipHost,
                 com.example.ui.theme.LocalAppHaptics provides appHaptics,
+                androidx.compose.ui.platform.LocalHapticFeedback provides hapticFeedbackBridge,
+                androidx.compose.foundation.LocalIndication provides hapticIndication,
                 LocalSettingsHighlight provides settingsHighlight
             ) {
 
@@ -897,7 +923,7 @@ fun AppNavigation(
                                 navigationIcon = {
                                     if (isTopLevelBookDetailOpen || isSubRouteBookDetailOpen) {
                                         IconButton(
-                                            onClick = { viewModel.closeBookDetail() },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.closeBookDetail() },
                                             modifier = Modifier.testTag("book_detail_back_button")
                                         ) {
                                             Icon(
@@ -907,7 +933,7 @@ fun AppNavigation(
                                         }
                                     } else if (!isTopLevelRoute) {
                                         IconButton(
-                                            onClick = popWithStyle,
+                                            onClick = { com.example.ui.theme.AppHaptics.click(); popWithStyle() },
                                             modifier = Modifier.testTag("top_bar_back_button")
                                         ) {
                                             Icon(
@@ -929,7 +955,7 @@ fun AppNavigation(
                                     val selected = pagerState.currentPage == index
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { navigateTab(index) },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  navigateTab(index) },
                                         icon = {
                                             Icon(
                                                 imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -1518,7 +1544,7 @@ private fun DeleteUndoFloatingBar(
                 )
             }
             TextButton(
-                onClick = onUndo,
+                onClick = { com.example.ui.theme.AppHaptics.click(); onUndo() },
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.inversePrimary
                 ),
@@ -1529,7 +1555,7 @@ private fun DeleteUndoFloatingBar(
                 Text("撤销", fontWeight = FontWeight.Bold)
             }
             IconButton(
-                onClick = onDismiss,
+                onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() },
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .testTag("dismiss_delete_undo_button")

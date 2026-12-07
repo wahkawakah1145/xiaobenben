@@ -220,6 +220,7 @@ fun CategoryManagementScreen(
                                 SegmentedButton(
                                     selected = selectedType == type,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         selectedType = type
                                         selectedNames = emptySet()
                                     },
@@ -244,7 +245,7 @@ fun CategoryManagementScreen(
                             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                                 SegmentedButton(
                                     selected = settings.categoryShowChildren,
-                                    onClick = { viewModel.setCategoryShowChildren(true) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setCategoryShowChildren(true) },
                                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                     modifier = Modifier.testTag("category_display_child_mode")
                                 ) {
@@ -252,7 +253,7 @@ fun CategoryManagementScreen(
                                 }
                                 SegmentedButton(
                                     selected = !settings.categoryShowChildren,
-                                    onClick = { viewModel.setCategoryShowChildren(false) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setCategoryShowChildren(false) },
                                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                     modifier = Modifier.testTag("category_display_parent_mode")
                                 ) {
@@ -276,7 +277,7 @@ fun CategoryManagementScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = { showAddDialog = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = true },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("category_add_button")
@@ -287,6 +288,7 @@ fun CategoryManagementScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     multiSelectMode = !multiSelectMode
                                     if (!multiSelectMode) selectedNames = emptySet()
                                 },
@@ -297,7 +299,7 @@ fun CategoryManagementScreen(
                                 Text(if (multiSelectMode) "退出多选" else "多选归属")
                             }
                             OutlinedButton(
-                                onClick = { showResetConfirm = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showResetConfirm = true },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("category_reset_default_button")
@@ -330,6 +332,7 @@ fun CategoryManagementScreen(
                                     TextButton(
                                         enabled = selectedNames.isNotEmpty(),
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             viewModel.batchSetCategoryParent(selectedNames, null)
                                             selectedNames = emptySet()
                                             multiSelectMode = false
@@ -339,7 +342,7 @@ fun CategoryManagementScreen(
                                     }
                                     Button(
                                         enabled = selectedNames.isNotEmpty(),
-                                        onClick = { showBatchParentPicker = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showBatchParentPicker = true },
                                         modifier = Modifier.testTag("category_batch_assign_button")
                                     ) {
                                         Text("一键归属到...")
@@ -436,6 +439,7 @@ fun CategoryManagementScreen(
                                     Checkbox(
                                         checked = isSelected,
                                         onCheckedChange = { checked ->
+                                            com.example.ui.theme.AppHaptics.toggle()
                                             selectedNames = if (checked) selectedNames + catName else selectedNames - catName
                                         },
                                         modifier = Modifier.testTag("category_check_$catName")
@@ -563,7 +567,7 @@ fun CategoryManagementScreen(
 
                                 if (!multiSelectMode) {
                                     IconButton(
-                                        onClick = { renamingCategory = catName },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  renamingCategory = catName },
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .testTag("category_rename_$catName")
@@ -573,7 +577,7 @@ fun CategoryManagementScreen(
                                     val canDelete = isDiscoveredOnly || configuredForType.size > 1
                                     IconButton(
                                         enabled = canDelete,
-                                        onClick = { deletingCategory = catName },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  deletingCategory = catName },
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .testTag("category_delete_$catName")
@@ -650,6 +654,7 @@ fun CategoryManagementScreen(
                                                     Checkbox(
                                                         checked = childSelected,
                                                         onCheckedChange = { checked ->
+                                                            com.example.ui.theme.AppHaptics.toggle()
                                                             selectedNames = if (checked) selectedNames + childName else selectedNames - childName
                                                         },
                                                         modifier = Modifier.testTag("category_check_$childName")
@@ -700,7 +705,7 @@ fun CategoryManagementScreen(
                                                 }
                                                 if (!multiSelectMode) {
                                                     IconButton(
-                                                        onClick = { viewModel.setCategoryParent(childName, null) },
+                                                        onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setCategoryParent(childName, null) },
                                                         modifier = Modifier
                                                             .size(36.dp)
                                                             .testTag("category_unparent_$childName")
@@ -713,7 +718,7 @@ fun CategoryManagementScreen(
                                                         )
                                                     }
                                                     IconButton(
-                                                        onClick = { renamingCategory = childName },
+                                                        onClick = { com.example.ui.theme.AppHaptics.click();  renamingCategory = childName },
                                                         modifier = Modifier
                                                             .size(36.dp)
                                                             .testTag("category_rename_$childName")
@@ -721,7 +726,7 @@ fun CategoryManagementScreen(
                                                         Icon(Icons.Rounded.Edit, contentDescription = "修改子类名称", modifier = Modifier.size(17.dp))
                                                     }
                                                     IconButton(
-                                                        onClick = { deletingCategory = childName },
+                                                        onClick = { com.example.ui.theme.AppHaptics.click();  deletingCategory = childName },
                                                         modifier = Modifier
                                                             .size(36.dp)
                                                             .testTag("category_delete_$childName")
@@ -802,6 +807,7 @@ fun CategoryManagementScreen(
                                 FilterChip(
                                     selected = false,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         expandedParents = expandedParents + target
                                         viewModel.batchSetCategoryParent(selectedNames, target)
                                         selectedNames = emptySet()
@@ -816,7 +822,7 @@ fun CategoryManagementScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showBatchParentPicker = false }) { Text("关闭") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showBatchParentPicker = false }) { Text("关闭") }
             }
         )
     }
@@ -876,13 +882,13 @@ fun CategoryManagementScreen(
                     ) {
                         FilterChip(
                             selected = selectedParent == null,
-                            onClick = { selectedParent = null },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  selectedParent = null },
                             label = { Text("独立父类") }
                         )
                         topLevelCategories.forEach { cat ->
                             FilterChip(
                                 selected = selectedParent == cat,
-                                onClick = { selectedParent = cat },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  selectedParent = cat },
                                 label = { Text(cat) }
                             )
                         }
@@ -931,13 +937,12 @@ fun CategoryManagementScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("同步更新 AI 理解提示词", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "让 AI 解析账单时自动识别并归入该新分类",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.CATEGORY_CHANNEL_DISPLAY_HINT,
+                                text = "让 AI 解析账单时自动识别并归入该新分类"
                             )
                         }
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                     if (errorText != null) {
                         Text(errorText!!, color = ExpenseCoral, style = MaterialTheme.typography.bodySmall)
@@ -945,11 +950,12 @@ fun CategoryManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val trimmed = newName.trim()
                         if (trimmed.isEmpty()) {
                             errorText = "请输入分类名称"
@@ -1001,7 +1007,7 @@ fun CategoryManagementScreen(
                             .testTag("category_rename_input")
                     )
                     OutlinedButton(
-                        onClick = { inspectingBillsCategory = oldName },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  inspectingBillsCategory = oldName },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("category_rename_view_bills")
@@ -1033,11 +1039,12 @@ fun CategoryManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { renamingCategory = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  renamingCategory = null }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val trimmed = newName.trim()
                         if (trimmed.isEmpty()) {
                             errorText = "分类名称不能为空"
@@ -1092,7 +1099,7 @@ fun CategoryManagementScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { inspectingBillsCategory = targetName },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  inspectingBillsCategory = targetName },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("category_delete_view_bills")
@@ -1111,7 +1118,7 @@ fun CategoryManagementScreen(
                         remainingOptions.forEach { option ->
                             FilterChip(
                                 selected = fallbackCategory == option,
-                                onClick = { fallbackCategory = option },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  fallbackCategory = option },
                                 label = { Text(option) }
                             )
                         }
@@ -1138,11 +1145,12 @@ fun CategoryManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCategory = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  deletingCategory = null }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.deleteCategory(
                             type = selectedType,
                             targetName = targetName,
@@ -1179,11 +1187,12 @@ fun CategoryManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showResetConfirm = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.resetCategoriesToDefault(syncAiPrompt = true, resetIcons = resetIconsToo)
                         showResetConfirm = false
                     },
@@ -1212,10 +1221,9 @@ private fun CategoryIconPickerDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("选择「$categoryName」图标")
-                Text(
-                    text = "点选后立即生效，同步应用到账单列表、详情页与分析图表",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                com.example.ui.components.DismissibleHintBanner(
+                    tipId = com.example.model.FeatureTipsCatalog.CATEGORY_CHANNEL_DISPLAY_HINT,
+                    text = "点选后立即生效，同步应用到账单列表、详情页与分析图表"
                 )
             }
         },
@@ -1227,7 +1235,7 @@ private fun CategoryIconPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
-                    onClick = onInspectBills,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onInspectBills() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("快捷查看关联账单（$linkedCount 笔）")
@@ -1277,7 +1285,7 @@ private fun CategoryIconPickerDialog(
         dismissButton = {
             if (!selectedIconKey.isNullOrBlank()) {
                 TextButton(
-                    onClick = { onSelectIcon(null) },
+                    onClick = { com.example.ui.theme.AppHaptics.click();  onSelectIcon(null) },
                     modifier = Modifier.testTag("icon_picker_reset_default")
                 ) {
                     Text("恢复默认图标")
@@ -1285,7 +1293,7 @@ private fun CategoryIconPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                 Text("关闭")
             }
         }

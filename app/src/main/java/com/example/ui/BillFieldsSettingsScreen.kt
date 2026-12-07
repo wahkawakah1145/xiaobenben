@@ -125,7 +125,7 @@ fun BillFieldsSettingsScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
-                                    onClick = { showAddDialog = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = true },
                                     modifier = Modifier
                                         .weight(1.2f)
                                         .minimumInteractiveComponentSize()
@@ -136,7 +136,7 @@ fun BillFieldsSettingsScreen(
                                     Text("新增可选信息项")
                                 }
                                 OutlinedButton(
-                                    onClick = { showResetConfirm = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showResetConfirm = true },
                                     modifier = Modifier
                                         .weight(0.85f)
                                         .minimumInteractiveComponentSize()
@@ -253,13 +253,14 @@ fun BillFieldsSettingsScreen(
 
                                 if (!field.isBuiltIn) {
                                     IconButton(
-                                        onClick = { editingField = field },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  editingField = field },
                                         modifier = Modifier.testTag("bill_field_edit_${field.id}")
                                     ) {
                                         Icon(Icons.Rounded.Edit, contentDescription = "编辑字段名称", modifier = Modifier.size(18.dp))
                                     }
                                     IconButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val next = fields.filterNot { it.id == field.id }
                                             viewModel.saveBillFieldsConfig(next, syncAiPrompt = true)
                                         },
@@ -285,6 +286,7 @@ fun BillFieldsSettingsScreen(
                                     FilterChip(
                                         selected = field.foldedInMore,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val updated = fields.map {
                                                 if (it.id == field.id) it.copy(foldedInMore = !it.foldedInMore) else it
                                             }
@@ -304,6 +306,7 @@ fun BillFieldsSettingsScreen(
                                     Switch(
                                         checked = field.enabled,
                                         onCheckedChange = { enabled ->
+                                            com.example.ui.theme.AppHaptics.toggle()
                                             val updated = fields.map {
                                                 if (it.id == field.id) it.copy(enabled = enabled) else it
                                             }
@@ -352,13 +355,12 @@ fun BillFieldsSettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("折叠进「更多账单信息」", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "关闭则直接在账单详情与编辑主区域展示",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.BILL_FIELDS_DETAIL_HINT,
+                                text = "关闭则直接在账单详情与编辑主区域展示"
                             )
                         }
-                        Switch(checked = foldedInMore, onCheckedChange = { foldedInMore = it })
+                        Switch(checked = foldedInMore, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  foldedInMore = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -367,13 +369,12 @@ fun BillFieldsSettingsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("同步到 AI 理解提示词", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "AI 解析账单时自动尝试提取该字段内容",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.BILL_FIELDS_DETAIL_HINT,
+                                text = "AI 解析账单时自动尝试提取该字段内容"
                             )
                         }
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                     if (errorText != null) {
                         Text(errorText!!, color = ExpenseCoral, style = MaterialTheme.typography.bodySmall)
@@ -381,11 +382,12 @@ fun BillFieldsSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val trimmed = labelInput.trim()
                         if (trimmed.isEmpty()) {
                             errorText = "请输入信息类别名称"
@@ -441,7 +443,7 @@ fun BillFieldsSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步更新 AI 提示词", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                     if (errorText != null) {
                         Text(errorText!!, color = ExpenseCoral, style = MaterialTheme.typography.bodySmall)
@@ -449,11 +451,12 @@ fun BillFieldsSettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editingField = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  editingField = null }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val trimmed = labelInput.trim()
                         if (trimmed.isEmpty()) {
                             errorText = "名称不能为空"
@@ -480,11 +483,12 @@ fun BillFieldsSettingsScreen(
                 Text("将把各大项顺序与折叠配置恢复为默认，自定义新增字段也会移除（已有账单中的历史扩展数据不会丢失）。")
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showResetConfirm = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.resetBillFieldsConfig()
                         showResetConfirm = false
                     },

@@ -262,6 +262,7 @@ fun AiSettingsScreen(
                                 SegmentedButton(
                                     selected = selectedMode == mode,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         selectedMode = mode
                                         viewModel.saveAiConfig(currentEditedConfig().copy(providerMode = mode))
                                     },
@@ -292,6 +293,7 @@ fun AiSettingsScreen(
                                 Switch(
                                     checked = fallbackOnly,
                                     onCheckedChange = { checked ->
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         fallbackOnly = checked
                                         viewModel.saveAiConfig(currentEditedConfig().copy(useAiAsFallbackOnly = checked))
                                     },
@@ -339,6 +341,7 @@ fun AiSettingsScreen(
                                     FilterChip(
                                         selected = selectedMirror == url,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedMirror = url
                                             viewModel.saveAiConfig(currentEditedConfig().copy(localModelMirror = url))
                                         },
@@ -388,7 +391,7 @@ fun AiSettingsScreen(
 
                             OutlinedButton(
                                 enabled = downloadState !is AiModelDownloadState.Downloading,
-                                onClick = { importWeightLauncher.launch(arrayOf("*/*")) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  importWeightLauncher.launch(arrayOf("*/*")) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -400,7 +403,7 @@ fun AiSettingsScreen(
                             }
 
                             OutlinedButton(
-                                onClick = { openUrlInBrowser(LocalModelCatalog.weightsBrowserPortalUrl(selectedMirror)) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  openUrlInBrowser(LocalModelCatalog.weightsBrowserPortalUrl(selectedMirror)) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -459,6 +462,7 @@ fun AiSettingsScreen(
                                             ) {
                                                 Button(
                                                     onClick = {
+                                                        com.example.ui.theme.AppHaptics.click()
                                                         selectedLocalModelId = custom.id
                                                         viewModel.saveAiConfig(
                                                             currentEditedConfig().copy(
@@ -475,7 +479,7 @@ fun AiSettingsScreen(
                                                     Text(if (isSelected) "当前已启用" else "切换使用")
                                                 }
                                                 OutlinedButton(
-                                                    onClick = { viewModel.deleteCustomImportedModel(context, custom.id) },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.deleteCustomImportedModel(context, custom.id) },
                                                     modifier = Modifier.testTag("delete_custom_model_${custom.id}")
                                                 ) {
                                                     Icon(AppIcons.DeleteOutline, contentDescription = "移除自定义模型", modifier = Modifier.size(16.dp))
@@ -565,6 +569,7 @@ fun AiSettingsScreen(
                                                 Button(
                                                     enabled = downloadState !is AiModelDownloadState.Downloading,
                                                     onClick = {
+                                                        com.example.ui.theme.AppHaptics.click()
                                                         selectedLocalModelId = preset.id
                                                         viewModel.downloadLocalAiModel(context, preset.id, selectedMirror)
                                                     },
@@ -581,6 +586,7 @@ fun AiSettingsScreen(
                                                 val sizeLabel = formatModelBytes(status.totalBytes)
                                                 Button(
                                                     onClick = {
+                                                        com.example.ui.theme.AppHaptics.click()
                                                         selectedLocalModelId = preset.id
                                                         viewModel.saveAiConfig(
                                                             currentEditedConfig().copy(
@@ -596,7 +602,7 @@ fun AiSettingsScreen(
                                                 }
                                                 OutlinedButton(
                                                     enabled = downloadState !is AiModelDownloadState.Downloading,
-                                                    onClick = { viewModel.deleteLocalAiModel(context, preset.id) }
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.deleteLocalAiModel(context, preset.id) }
                                                 ) {
                                                     Icon(AppIcons.DeleteOutline, contentDescription = "删除本地模型", modifier = Modifier.size(16.dp))
                                                     Spacer(modifier = Modifier.width(4.dp))
@@ -604,7 +610,7 @@ fun AiSettingsScreen(
                                                 }
                                             }
                                             OutlinedButton(
-                                                onClick = { openUrlInBrowser(presetRepoUrl) },
+                                                onClick = { com.example.ui.theme.AppHaptics.click();  openUrlInBrowser(presetRepoUrl) },
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .testTag("open_model_site_${preset.id}")
@@ -635,15 +641,15 @@ fun AiSettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text("在线 AI API 配置（OpenAI 兼容格式）", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = "支持填入任意 OpenAI 兼容接口（DeepSeek、硅基流动、通义千问、OpenAI 或自建 Ollama/vLLM 网关），密钥仅保存在本地。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.AI_ONLINE_API_HINT,
+                                text = "支持填入任意 OpenAI 兼容接口（DeepSeek、硅基流动、通义千问、OpenAI 或自建 Ollama/vLLM 网关），密钥仅保存在本地。"
                             )
 
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         apiUrlInput = "https://api.deepseek.com/v1/chat/completions"
                                         apiModelInput = "deepseek-chat"
                                     },
@@ -651,6 +657,7 @@ fun AiSettingsScreen(
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         apiUrlInput = "https://api.siliconflow.cn/v1/chat/completions"
                                         apiModelInput = "Qwen/Qwen2.5-7B-Instruct"
                                     },
@@ -658,6 +665,7 @@ fun AiSettingsScreen(
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         apiUrlInput = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
                                         apiModelInput = "qwen-turbo"
                                     },
@@ -665,6 +673,7 @@ fun AiSettingsScreen(
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         apiUrlInput = "https://api.openai.com/v1/chat/completions"
                                         apiModelInput = "gpt-4o-mini"
                                     },
@@ -692,7 +701,7 @@ fun AiSettingsScreen(
                                 visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                 trailingIcon = {
-                                    IconButton(onClick = { showApiKey = !showApiKey }) {
+                                    IconButton(onClick = { com.example.ui.theme.AppHaptics.click();  showApiKey = !showApiKey }) {
                                         Icon(
                                             imageVector = if (showApiKey) AppIcons.VisibilityOff else AppIcons.Visibility,
                                             contentDescription = if (showApiKey) "隐藏密钥" else "显示密钥"
@@ -718,6 +727,7 @@ fun AiSettingsScreen(
 
                             Button(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     viewModel.saveAiConfig(currentEditedConfig())
                                     onShowMessage("已保存在线 AI 接口配置")
                                 },
@@ -781,6 +791,7 @@ fun AiSettingsScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         promptEditorInput = defaultSystemPrompt
                                         viewModel.saveAiConfig(currentEditedConfig().copy(customSystemPrompt = ""))
                                         onShowMessage("已重置为最新默认预设提示词（已同步当前分类与本人转账不计收支规则）")
@@ -813,6 +824,7 @@ fun AiSettingsScreen(
                             ) {
                                 Button(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveAiConfig(currentEditedConfig())
                                         onShowMessage("已保存提示词与规则参考配置")
                                     },
@@ -826,7 +838,7 @@ fun AiSettingsScreen(
                                     Text("保存提示词")
                                 }
                                 OutlinedButton(
-                                    onClick = { showPromptPreview = !showPromptPreview },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showPromptPreview = !showPromptPreview },
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .testTag("ai_toggle_prompt_preview_button")
@@ -875,6 +887,7 @@ fun AiSettingsScreen(
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             AssistChip(
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     selectedPromptRuleIds = if (selectedPromptRuleIds.size >= allRules.size) {
                                                         emptyList()
                                                     } else {
@@ -891,6 +904,7 @@ fun AiSettingsScreen(
                                             )
                                             AssistChip(
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     val currentSet = selectedPromptRuleIds.toSet()
                                                     selectedPromptRuleIds = allRules
                                                         .map { it.id }
@@ -928,6 +942,7 @@ fun AiSettingsScreen(
                                                 FilterChip(
                                                     selected = isChecked,
                                                     onClick = {
+                                                        com.example.ui.theme.AppHaptics.click()
                                                         selectedPromptRuleIds = if (isChecked) {
                                                             selectedPromptRuleIds - rule.id
                                                         } else {
@@ -1051,10 +1066,9 @@ fun AiSettingsScreen(
                                     }
                                 }
                             }
-                            Text(
-                                text = "大模型参数调节、对话测试、账单解析验证与内存释放",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.AI_TUNING_ENTRY_HINT,
+                                text = "大模型参数调节、对话测试、账单解析验证与内存释放"
                             )
                             Text(
                                 text = tuningSummary,

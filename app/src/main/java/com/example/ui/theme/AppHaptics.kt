@@ -2,17 +2,26 @@ package com.example.ui.theme
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.example.model.AppearanceSettings
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 enum class AppHapticAction(val label: String) {
@@ -29,6 +38,9 @@ class AppHapticsController(
     private val context: Context,
     private val settings: AppearanceSettings
 ) {
+    @Volatile
+    private var lastTriggerUptimeMs: Long = 0L
+
     fun perform(action: AppHapticAction, forcePreview: Boolean = false) {
         if (!forcePreview) {
             if (!settings.hapticEnabled) return
@@ -41,18 +53,24 @@ class AppHapticsController(
                 AppHapticAction.GESTURE -> settings.hapticOnGesture
             }
             if (!actionAllowed) return
+            val now = SystemClock.uptimeMillis()
+            if (now - lastTriggerUptimeMs in 0L..32L) return
+            lastTriggerUptimeMs = now
         }
 
         if (settings.hapticFollowSystem) {
-            performSystemFeedback(action)
+            val handled = performSystemFeedback(action)
+            if (!handled) {
+                performCustomVibration(action, 0.45f)
+            }
         } else {
             performCustomVibration(action, settings.hapticIntensity.coerceIn(0.15f, 1.0f))
         }
     }
 
-    private fun performSystemFeedback(action: AppHapticAction) {
+    private fun performSystemFeedback(action: AppHapticAction): Boolean {
         val constant = when (action) {
-            AppHapticAction.CLICK -> HapticFeedbackConstants.KEYBOARD_TAP
+            AppHapticAction.CLICK -> HapticFeedbackConstants.CONTEXT_CLICK
             AppHapticAction.TOGGLE -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 HapticFeedbackConstants.TOGGLE_ON
             } else {
@@ -75,9 +93,12 @@ class AppHapticsController(
                 HapticFeedbackConstants.CLOCK_TICK
             }
         }
-        runCatching {
+        return runCatching {
+            if (!view.isHapticFeedbackEnabled) {
+                view.isHapticFeedbackEnabled = true
+            }
             view.performHapticFeedback(constant)
-        }
+        }.getOrDefault(false)
     }
 
     private fun performCustomVibration(action: AppHapticAction, intensity: Float) {
@@ -120,6 +141,89 @@ class AppHapticsController(
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
     }.getOrNull()?.takeIf { runCatching { it.hasVibrator() }.getOrDefault(false) }
+}
+
+object AppHaptics {
+    @Volatile
+    private var activeController: AppHapticsController? = null
+
+    fun attach(controller: AppHapticsController) {
+        activeController = controller
+    }
+
+    fun detach(controller: AppHapticsController) {
+        if (activeController === controller) {
+            activeController = null
+        }
+    }
+
+    fun perform(action: AppHapticAction) {
+        activeController?.perform(action)
+    }
+
+    fun click() = perform(AppHapticAction.CLICK)
+    fun toggle() = perform(AppHapticAction.TOGGLE)
+    fun longPress() = perform(AppHapticAction.LONG_PRESS)
+    fun dragReorder() = perform(AppHapticAction.DRAG_REORDER)
+    fun destructive() = perform(AppHapticAction.DESTRUCTIVE)
+    fun gesture() = perform(AppHapticAction.GESTURE)
+
+    inline fun wrapClick(
+        action: AppHapticAction = AppHapticAction.CLICK,
+        crossinline block: () -> Unit
+    ): () -> Unit = {
+        perform(action)
+        block()
+    }
+}
+
+class AppHapticFeedbackBridge(
+    private val controller: AppHapticsController
+) : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+        val action = when (hapticFeedbackType) {
+            HapticFeedbackType.LongPress -> AppHapticAction.LONG_PRESS
+            HapticFeedbackType.TextHandleMove -> AppHapticAction.GESTURE
+            else -> AppHapticAction.CLICK
+        }
+        controller.perform(action)
+    }
+}
+
+class AppHapticIndicationNodeFactory(
+    private val delegate: IndicationNodeFactory
+) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode {
+        val delegateNode = delegate.create(interactionSource)
+        return HapticDelegatingNode(interactionSource, delegateNode)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AppHapticIndicationNodeFactory) return false
+        return delegate == other.delegate
+    }
+
+    override fun hashCode(): Int = delegate.hashCode()
+
+    private class HapticDelegatingNode(
+        private val interactionSource: InteractionSource,
+        delegateNode: DelegatableNode
+    ) : DelegatingNode() {
+        init {
+            delegate(delegateNode)
+        }
+
+        override fun onAttach() {
+            coroutineScope.launch {
+                interactionSource.interactions.collect { interaction ->
+                    if (interaction is PressInteraction.Release) {
+                        AppHaptics.click()
+                    }
+                }
+            }
+        }
+    }
 }
 
 val LocalAppHaptics = staticCompositionLocalOf<AppHapticsController?> { null }

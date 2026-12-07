@@ -241,7 +241,7 @@ fun ChannelManagementScreen(
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(
                                 selected = settings.channelShowChildren,
-                                onClick = { viewModel.setChannelShowChildren(true) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setChannelShowChildren(true) },
                                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                                 modifier = Modifier.testTag("channel_display_child_mode")
                             ) {
@@ -249,7 +249,7 @@ fun ChannelManagementScreen(
                             }
                             SegmentedButton(
                                 selected = !settings.channelShowChildren,
-                                onClick = { viewModel.setChannelShowChildren(false) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setChannelShowChildren(false) },
                                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                                 modifier = Modifier.testTag("channel_display_parent_mode")
                             ) {
@@ -273,7 +273,7 @@ fun ChannelManagementScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Button(
-                            onClick = { showAddDialog = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = true },
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("channel_add_button")
@@ -284,6 +284,7 @@ fun ChannelManagementScreen(
                         }
                         OutlinedButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 multiSelectMode = !multiSelectMode
                                 if (!multiSelectMode) selectedChannels = emptySet()
                             },
@@ -294,7 +295,7 @@ fun ChannelManagementScreen(
                             Text(if (multiSelectMode) "退出多选" else "多选归属")
                         }
                         OutlinedButton(
-                            onClick = { showResetDialog = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  showResetDialog = true },
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("channel_reset_button")
@@ -327,6 +328,7 @@ fun ChannelManagementScreen(
                                 TextButton(
                                     enabled = selectedChannels.isNotEmpty(),
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.batchSetChannelParent(selectedChannels, null)
                                         selectedChannels = emptySet()
                                         multiSelectMode = false
@@ -336,7 +338,7 @@ fun ChannelManagementScreen(
                                 }
                                 Button(
                                     enabled = selectedChannels.isNotEmpty(),
-                                    onClick = { showBatchParentPicker = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showBatchParentPicker = true },
                                     modifier = Modifier.testTag("channel_batch_assign_button")
                                 ) {
                                     Text("一键归属到...")
@@ -446,6 +448,7 @@ fun ChannelManagementScreen(
                                 Checkbox(
                                     checked = isSelected,
                                     onCheckedChange = { checked ->
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         selectedChannels = if (checked) selectedChannels + channel else selectedChannels - channel
                                     },
                                     modifier = Modifier.testTag("channel_check_$channel")
@@ -544,7 +547,7 @@ fun ChannelManagementScreen(
                             }
                             if (!multiSelectMode) {
                                 IconButton(
-                                    onClick = { renameTarget = channel },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  renameTarget = channel },
                                     modifier = Modifier.testTag("channel_edit_$channel")
                                 ) {
                                     Icon(
@@ -554,7 +557,7 @@ fun ChannelManagementScreen(
                                     )
                                 }
                                 IconButton(
-                                    onClick = { deleteTarget = channel },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  deleteTarget = channel },
                                     enabled = allChannels.size > 1,
                                     modifier = Modifier.testTag("channel_delete_$channel")
                                 ) {
@@ -632,6 +635,7 @@ fun ChannelManagementScreen(
                                                 Checkbox(
                                                     checked = childSelected,
                                                     onCheckedChange = { checked ->
+                                                        com.example.ui.theme.AppHaptics.toggle()
                                                         selectedChannels = if (checked) selectedChannels + childName else selectedChannels - childName
                                                     },
                                                     modifier = Modifier.testTag("channel_check_$childName")
@@ -666,7 +670,7 @@ fun ChannelManagementScreen(
                                             }
                                             if (!multiSelectMode) {
                                                 IconButton(
-                                                    onClick = { viewModel.setChannelParent(childName, null) },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.setChannelParent(childName, null) },
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .testTag("channel_unparent_$childName")
@@ -679,7 +683,7 @@ fun ChannelManagementScreen(
                                                     )
                                                 }
                                                 IconButton(
-                                                    onClick = { renameTarget = childName },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  renameTarget = childName },
                                                     modifier = Modifier
                                                         .size(36.dp)
                                                         .testTag("channel_edit_$childName")
@@ -692,7 +696,7 @@ fun ChannelManagementScreen(
                                                     )
                                                 }
                                                 IconButton(
-                                                    onClick = { deleteTarget = childName },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  deleteTarget = childName },
                                                     enabled = allChannels.size > 1,
                                                     modifier = Modifier
                                                         .size(36.dp)
@@ -775,6 +779,7 @@ fun ChannelManagementScreen(
                                 FilterChip(
                                     selected = false,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         expandedParents = expandedParents + target
                                         viewModel.batchSetChannelParent(selectedChannels, target)
                                         selectedChannels = emptySet()
@@ -789,7 +794,7 @@ fun ChannelManagementScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showBatchParentPicker = false }) { Text("关闭") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showBatchParentPicker = false }) { Text("关闭") }
             }
         )
     }
@@ -826,13 +831,13 @@ fun ChannelManagementScreen(
                     ) {
                         FilterChip(
                             selected = selectedParent == null,
-                            onClick = { selectedParent = null },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  selectedParent = null },
                             label = { Text("独立父渠道") }
                         )
                         topLevelChannels.take(12).forEach { ch ->
                             FilterChip(
                                 selected = selectedParent == ch,
-                                onClick = { selectedParent = ch },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  selectedParent = ch },
                                 label = { Text(ch) }
                             )
                         }
@@ -843,13 +848,14 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步到 AI 理解提示词", style = MaterialTheme.typography.bodyMedium)
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val trimmed = newName.trim()
                         selectedParent?.let { expandedParents = expandedParents + it }
                         viewModel.addCustomChannel(
@@ -866,7 +872,7 @@ fun ChannelManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showAddDialog = false }) { Text("取消") }
             }
         )
     }
@@ -893,7 +899,7 @@ fun ChannelManagementScreen(
                             .testTag("channel_rename_input")
                     )
                     OutlinedButton(
-                        onClick = { inspectingBillsChannel = oldName },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  inspectingBillsChannel = oldName },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("channel_rename_view_bills")
@@ -906,7 +912,7 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步历史账单（$txCount 笔）", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncTx, onCheckedChange = { syncTx = it })
+                        Switch(checked = syncTx, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncTx = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -914,7 +920,7 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步识别规则（$ruleCount 条）", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncRules, onCheckedChange = { syncRules = it })
+                        Switch(checked = syncRules, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncRules = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -922,13 +928,14 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步 AI 理解提示词", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.renameChannel(
                             oldName = oldName,
                             newName = editedName,
@@ -945,7 +952,7 @@ fun ChannelManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  renameTarget = null }) { Text("取消") }
             }
         )
     }
@@ -973,7 +980,7 @@ fun ChannelManagementScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = { inspectingBillsChannel = target },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  inspectingBillsChannel = target },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("channel_delete_view_bills")
@@ -987,7 +994,7 @@ fun ChannelManagementScreen(
                     )
                     Column {
                         FilledTonalButton(
-                            onClick = { menuExpanded = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  menuExpanded = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("归属目标渠道：$fallbackChannel")
@@ -1000,6 +1007,7 @@ fun ChannelManagementScreen(
                                 DropdownMenuItem(
                                     text = { Text(opt) },
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         fallbackChannel = opt
                                         menuExpanded = false
                                     }
@@ -1013,7 +1021,7 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步归属历史账单", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncTx, onCheckedChange = { syncTx = it })
+                        Switch(checked = syncTx, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncTx = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1021,7 +1029,7 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步归属识别规则", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncRules, onCheckedChange = { syncRules = it })
+                        Switch(checked = syncRules, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncRules = it })
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1029,13 +1037,14 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同步更新 AI 提示词", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.deleteChannel(
                             targetName = target,
                             fallbackChannel = fallbackChannel,
@@ -1052,7 +1061,7 @@ fun ChannelManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  deleteTarget = null }) { Text("取消") }
             }
         )
     }
@@ -1064,9 +1073,9 @@ fun ChannelManagementScreen(
             title = { Text("恢复默认渠道与归属关系？") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "将把常用渠道列表与默认归属关系恢复为内置默认集合（不会删除历史账单记录，且支持撤回）。",
-                        style = MaterialTheme.typography.bodySmall
+                    com.example.ui.components.DismissibleHintBanner(
+                        tipId = com.example.model.FeatureTipsCatalog.CATEGORY_CHANNEL_DISPLAY_HINT,
+                        text = "将把常用渠道列表与默认归属关系恢复为内置默认集合（不会删除历史账单记录，且支持撤回）。"
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1074,13 +1083,14 @@ fun ChannelManagementScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("同时更新 AI 理解提示词", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = syncAi, onCheckedChange = { syncAi = it })
+                        Switch(checked = syncAi, onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  syncAi = it })
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.resetChannelsToDefault(syncAiPrompt = syncAi)
                         showResetDialog = false
                     }
@@ -1089,7 +1099,7 @@ fun ChannelManagementScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showResetDialog = false }) { Text("取消") }
             }
         )
     }

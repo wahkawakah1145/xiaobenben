@@ -199,24 +199,33 @@ fun LedgerHomeScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
     var showEasterEggDialog by remember { mutableStateOf(false) }
-    var bannerTapCount by remember { mutableIntStateOf(0) }
-    var lastBannerTapMillis by remember { mutableLongStateOf(0L) }
+    var rapidTapState by remember { mutableStateOf(com.example.parser.RapidTapState()) }
     val activeTips = remember(appearance.customTipsRaw) {
         FinanceHumorTips.effectiveTips(appearance.customTipsRaw)
     }
-    var tipIndex by remember { mutableIntStateOf(Random.nextInt(activeTips.size.coerceAtLeast(1))) }
+    var tipIndex by remember(appearance.tipRotationMode, activeTips.size) {
+        mutableIntStateOf(
+            FinanceHumorTips.initialTipIndex(activeTips.size, appearance.tipRotationMode)
+        )
+    }
     val tipTagText = appearance.tipTagText.ifBlank { "我告诉你" }
     val currentTipText = FinanceHumorTips.tipAt(tipIndex, appearance.customTipsRaw)
     val onTipBannerTapped: () -> Unit = {
-        tipIndex += 1
-        val now = System.currentTimeMillis()
-        val nextCount = if (now - lastBannerTapMillis <= 3000L) bannerTapCount + 1 else 1
-        lastBannerTapMillis = now
-        if (nextCount >= 7) {
-            bannerTapCount = 0
+        tipIndex = FinanceHumorTips.nextTipIndex(
+            currentIndex = tipIndex,
+            totalCount = activeTips.size,
+            mode = appearance.tipRotationMode
+        )
+        val nextState = FinanceHumorTips.registerRapidTap(
+            previous = rapidTapState,
+            nowMillis = System.currentTimeMillis()
+        )
+        rapidTapState = nextState
+        if (nextState.triggered) {
+            com.example.ui.theme.AppHaptics.longPress()
             showEasterEggDialog = true
         } else {
-            bannerTapCount = nextCount
+            com.example.ui.theme.AppHaptics.click()
         }
     }
 
@@ -689,7 +698,7 @@ fun LedgerHomeScreen(
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(
-                                        onClick = { searchQuery = "" },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  searchQuery = "" },
                                         modifier = Modifier.testTag("ledger_search_clear_button")
                                     ) {
                                         Icon(Icons.Rounded.Close, contentDescription = "清空搜索")
@@ -712,7 +721,7 @@ fun LedgerHomeScreen(
                         ) {
                             FilterChip(
                                 selected = showAdvancedFilters || activeRangeFilterCount > 0,
-                                onClick = { showAdvancedFilters = !showAdvancedFilters },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showAdvancedFilters = !showAdvancedFilters },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = AppIcons.Tune,
@@ -730,7 +739,7 @@ fun LedgerHomeScreen(
                             filterOptions.forEach { option ->
                                 FilterChip(
                                     selected = selectedFilter == option,
-                                    onClick = { selectedFilter = option },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  selectedFilter = option },
                                     label = { Text(option) },
                                     modifier = Modifier.testTag("filter_chip_$option")
                                 )
@@ -813,6 +822,7 @@ fun LedgerHomeScreen(
                                 ) {
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val selectedInFiltered = filteredTransactions.filter { it.id in selectedIds }
                                             val targetList = if (selectedInFiltered.isNotEmpty()) selectedInFiltered else filteredTransactions
                                             val title = if (selectedInFiltered.isNotEmpty()) {
@@ -830,6 +840,7 @@ fun LedgerHomeScreen(
                                     }
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val selectedInFiltered = filteredTransactions.filter { it.id in selectedIds }
                                             val targetList = if (selectedInFiltered.isNotEmpty()) selectedInFiltered else filteredTransactions
                                             val title = if (selectedInFiltered.isNotEmpty()) {
@@ -846,6 +857,7 @@ fun LedgerHomeScreen(
                                     }
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedIds = (selectedIds - visibleFilteredIds) + (visibleFilteredIds - selectedIds)
                                         },
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
@@ -855,6 +867,7 @@ fun LedgerHomeScreen(
                                     }
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedIds = if (allVisibleSelected) {
                                                 selectedIds - visibleFilteredIds
                                             } else {
@@ -1163,6 +1176,7 @@ fun LedgerHomeScreen(
                             }
                             SmallFloatingActionButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     fabExpanded = false
                                     val target = if (hasAnyListFilter) filteredTransactions else confirmedTransactions
                                     val scopeTitle = if (hasAnyListFilter) {
@@ -1216,6 +1230,7 @@ fun LedgerHomeScreen(
                             }
                             SmallFloatingActionButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     fabExpanded = false
                                     onNavigateToManualImport()
                                 },
@@ -1263,6 +1278,7 @@ fun LedgerHomeScreen(
                             }
                             SmallFloatingActionButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     fabExpanded = false
                                     onNavigateToParser()
                                 },
@@ -1310,6 +1326,7 @@ fun LedgerHomeScreen(
                             }
                             SmallFloatingActionButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     fabExpanded = false
                                     showCreateDialog = true
                                 },
@@ -1340,7 +1357,7 @@ fun LedgerHomeScreen(
                 }
 
                 FloatingActionButton(
-                    onClick = { fabExpanded = !fabExpanded },
+                    onClick = { com.example.ui.theme.AppHaptics.click();  fabExpanded = !fabExpanded },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("add_transaction_fab")
@@ -1620,13 +1637,14 @@ fun LedgerHomeScreen(
             title = { Text("确认批量删除") },
             text = { Text("确定要删除所选的 ${selectedIds.size} 笔账单记录吗？删除后可在底部提示栏点击撤销。") },
             dismissButton = {
-                TextButton(onClick = { showBatchDeleteConfirm = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showBatchDeleteConfirm = false }) {
                     Text("取消")
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.deleteTransactions(selectedIds.toList())
                         showBatchDeleteConfirm = false
                         selectedIds = emptySet()
@@ -1663,6 +1681,7 @@ fun LedgerHomeScreen(
             dismissButton = {
                 TextButton(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         showEasterEggDialog = false
                         (context as? Activity)?.finish()
                     },
@@ -1674,7 +1693,7 @@ fun LedgerHomeScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { showEasterEggDialog = false },
+                    onClick = { com.example.ui.theme.AppHaptics.click();  showEasterEggDialog = false },
                     modifier = Modifier.testTag("easter_egg_close_button")
                 ) {
                     Text("开心收下")
@@ -1873,11 +1892,11 @@ private fun NotificationInquirySectionCard(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                TextButton(onClick = { onDismiss(inquiry) }) {
+                                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  onDismiss(inquiry) }) {
                                     Text("非账单")
                                 }
                                 Button(
-                                    onClick = { onResolve(inquiry) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  onResolve(inquiry) },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text("告知并学习")
@@ -2027,6 +2046,7 @@ private fun ResolveInquiryDialog(
                         FilterChip(
                             selected = txType == t,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 txType = t
                                 val validCats = when (t) {
                                     TransactionType.INCOME -> CategoryCatalog.incomeCategories
@@ -2063,7 +2083,7 @@ private fun ResolveInquiryDialog(
                     currencyOptions.forEach { c ->
                         FilterChip(
                             selected = currencyCode == c.code,
-                            onClick = { currencyCode = c.code },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  currencyCode = c.code },
                             label = { Text("${c.code} ${c.symbol}") }
                         )
                     }
@@ -2116,7 +2136,7 @@ private fun ResolveInquiryDialog(
                     availableCategories.forEach { cat ->
                         FilterChip(
                             selected = category == cat,
-                            onClick = { category = cat },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  category = cat },
                             label = { Text(cat) }
                         )
                     }
@@ -2137,7 +2157,7 @@ private fun ResolveInquiryDialog(
                     }
                     Switch(
                         checked = learnRule,
-                        onCheckedChange = { learnRule = it }
+                        onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  learnRule = it }
                     )
                 }
 
@@ -2157,6 +2177,7 @@ private fun ResolveInquiryDialog(
                                 FilterChip(
                                     selected = selected,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         selectedKeywords = if (selected) {
                                             selectedKeywords - kw
                                         } else {
@@ -2181,7 +2202,7 @@ private fun ResolveInquiryDialog(
                         NumberFormatStyle.entries.forEach { style ->
                             FilterChip(
                                 selected = numberFormatStyle == style,
-                                onClick = { numberFormatStyle = style },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  numberFormatStyle = style },
                                 label = { Text(style.label) }
                             )
                         }
@@ -2200,18 +2221,18 @@ private fun ResolveInquiryDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = followAutoTypeInRule,
-                            onClick = { followAutoTypeInRule = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  followAutoTypeInRule = true },
                             label = { Text("智能区分收支") }
                         )
                         FilterChip(
                             selected = !followAutoTypeInRule,
-                            onClick = { followAutoTypeInRule = false },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  followAutoTypeInRule = false },
                             label = { Text("固定为${txType.label}") }
                         )
                     }
 
                     TextButton(
-                        onClick = { showManualKeywordInput = !showManualKeywordInput },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  showManualKeywordInput = !showManualKeywordInput },
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                     ) {
                         Text(
@@ -2241,10 +2262,10 @@ private fun ResolveInquiryDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onIgnore) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onIgnore() }) {
                     Text("非账单")
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                     Text("取消")
                 }
             }
@@ -2252,6 +2273,7 @@ private fun ResolveInquiryDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     val yuan = amountText.trim().replace(",", "").toDoubleOrNull()
                     if (yuan == null || yuan <= 0.0 || yuan > 10_000_000.0) {
                         amountError = "请输入有效金额"
@@ -2325,7 +2347,7 @@ private fun PendingConfirmationCard(
                     )
                 }
                 TextButton(
-                    onClick = onConfirmAll,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onConfirmAll() },
                     modifier = Modifier.testTag("confirm_all_pending_button")
                 ) {
                     Icon(AppIcons.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2401,7 +2423,7 @@ private fun PendingConfirmationCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TextButton(
-                                onClick = { onMarkNonBillOne(tx) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onMarkNonBillOne(tx) },
                                 colors = ButtonDefaults.textButtonColors(contentColor = ExpenseCoral),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.testTag("pending_mark_non_bill_${tx.id}")
@@ -2409,19 +2431,19 @@ private fun PendingConfirmationCard(
                                 Text("非账单", style = MaterialTheme.typography.labelMedium)
                             }
                             IconButton(
-                                onClick = { onEditOne(tx) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onEditOne(tx) },
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(AppIcons.Tune, contentDescription = "编辑", modifier = Modifier.size(18.dp))
                             }
                             IconButton(
-                                onClick = { onDiscardOne(tx) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onDiscardOne(tx) },
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = "删除", tint = ExpenseCoral, modifier = Modifier.size(18.dp))
                             }
                             IconButton(
-                                onClick = { onConfirmOne(tx) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  onConfirmOne(tx) },
                                 modifier = Modifier
                                     .size(36.dp)
                                     .testTag("confirm_pending_item_${tx.id}")
@@ -2476,7 +2498,7 @@ private fun ListenerStatusBanner(
             }
             if (!isEnabled) {
                 TextButton(
-                    onClick = onOpenSettings,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onOpenSettings() },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("banner_enable_listener_button")
@@ -2485,7 +2507,7 @@ private fun ListenerStatusBanner(
                 }
             } else {
                 TextButton(
-                    onClick = onOpenTestBench,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onOpenTestBench() },
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
                     Text("识别规则")
@@ -2774,7 +2796,7 @@ private fun HomeStatsDimensionPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                 Text("关闭")
             }
         }
@@ -2949,7 +2971,7 @@ internal fun HomeRangeFilterPanel(
             ) {
                 Text("时间、时段与金额筛选", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 TextButton(
-                    onClick = onResetAll,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onResetAll() },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier.testTag("home_range_filter_reset")
                 ) {
@@ -2977,7 +2999,7 @@ internal fun HomeRangeFilterPanel(
                         customEndDateText.isBlank()
                     FilterChip(
                         selected = isPresetSelected,
-                        onClick = { onSelectTimeDimension(dim) },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  onSelectTimeDimension(dim) },
                         label = { Text(dim.shortLabel) },
                         modifier = Modifier.testTag("list_time_preset_${dim.name}")
                     )
@@ -2997,7 +3019,7 @@ internal fun HomeRangeFilterPanel(
                     placeholder = { Text("yyyy-MM-dd") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     trailingIcon = {
-                        IconButton(onClick = onPickStartDate) {
+                        IconButton(onClick = { com.example.ui.theme.AppHaptics.click(); onPickStartDate() }) {
                             Icon(AppIcons.CalendarMonth, contentDescription = "选择起始日期", modifier = Modifier.size(18.dp))
                         }
                     },
@@ -3017,7 +3039,7 @@ internal fun HomeRangeFilterPanel(
                     placeholder = { Text("yyyy-MM-dd") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     trailingIcon = {
-                        IconButton(onClick = onPickEndDate) {
+                        IconButton(onClick = { com.example.ui.theme.AppHaptics.click(); onPickEndDate() }) {
                             Icon(AppIcons.CalendarMonth, contentDescription = "选择结束日期", modifier = Modifier.size(18.dp))
                         }
                     },
@@ -3039,7 +3061,7 @@ internal fun HomeRangeFilterPanel(
                         customEndTimeText.isBlank()
                     FilterChip(
                         selected = isSlotSelected,
-                        onClick = { onSelectTimeOfDaySlot(slot) },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  onSelectTimeOfDaySlot(slot) },
                         label = { Text(slot.label) },
                         modifier = Modifier.testTag("filter_time_slot_${slot.name}")
                     )
@@ -3122,6 +3144,7 @@ internal fun HomeRangeFilterPanel(
                 ).forEach { (label, minVal, maxVal) ->
                     AssistChip(
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             onMinAmountChange(minVal)
                             onMaxAmountChange(maxVal)
                         },
@@ -3154,6 +3177,7 @@ private fun HomeFilterDatePickerDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     val millis = pickerState.selectedDateMillis ?: System.currentTimeMillis()
                     val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                         timeInMillis = millis
@@ -3172,7 +3196,7 @@ private fun HomeFilterDatePickerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                 Text("取消")
             }
         }
@@ -3233,7 +3257,7 @@ private fun TransactionRowCard(
             AnimatedVisibility(visible = isSelectionMode) {
                 Checkbox(
                     checked = isSelected,
-                    onCheckedChange = { onClick() },
+                    onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  onClick() },
                     modifier = Modifier.testTag("tx_select_checkbox_${transaction.id}")
                 )
             }
@@ -3381,7 +3405,7 @@ private fun EmptyLedgerCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Button(
-                        onClick = onImportFile,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onImportFile() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("empty_import_bills_button")
@@ -3391,7 +3415,7 @@ private fun EmptyLedgerCard(
                         Text("导入账单")
                     }
                     FilledTonalButton(
-                        onClick = onAddManual,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onAddManual() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("empty_add_manual_button")
@@ -3401,7 +3425,7 @@ private fun EmptyLedgerCard(
                         Text("记一笔")
                     }
                     OutlinedButton(
-                        onClick = onOpenParser,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onOpenParser() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("empty_open_parser_button")

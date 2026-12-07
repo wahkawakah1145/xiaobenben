@@ -131,6 +131,7 @@ fun PermissionsKeepAliveScreen(
                         ) {
                             Button(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val opened = NotificationBridge.openAppSystemPermissionSettings(context)
                                     if (!opened) {
                                         onShowMessage("未能自动打开系统权限管理页，请在系统设置 -> 应用管理中手动查找小本本")
@@ -147,6 +148,7 @@ fun PermissionsKeepAliveScreen(
                             }
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val opened = NotificationBridge.openAppDetailsSettings(context)
                                     if (!opened) {
                                         onShowMessage("未能打开应用详情页")
@@ -160,10 +162,9 @@ fun PermissionsKeepAliveScreen(
                                 Text("应用信息", maxLines = 1)
                             }
                         }
-                        Text(
-                            text = "快捷进入本软件的系统权限与后台设置页，集中管理通知、桌面快捷方式、自启动与省电策略",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.example.ui.components.DismissibleHintBanner(
+                            tipId = com.example.model.FeatureTipsCatalog.PERMISSIONS_SHORTCUT_HINT,
+                            text = "快捷进入本软件的系统权限与后台设置页，集中管理通知、桌面快捷方式、自启动与省电策略"
                         )
 
                         HorizontalDivider()
@@ -189,7 +190,7 @@ fun PermissionsKeepAliveScreen(
                         }
 
                         Button(
-                            onClick = { NotificationBridge.openNotificationListenerSettings(context) },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  NotificationBridge.openNotificationListenerSettings(context) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -216,7 +217,7 @@ fun PermissionsKeepAliveScreen(
                                 )
                             }
                             OutlinedButton(
-                                onClick = { NotificationBridge.openAccessibilitySettings(context) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  NotificationBridge.openAccessibilitySettings(context) },
                                 modifier = Modifier.testTag("settings_accessibility_button")
                             ) {
                                 Icon(AppIcons.AccessibilityNew, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -240,7 +241,7 @@ fun PermissionsKeepAliveScreen(
                             }
                             if (!isIgnoringBattery) {
                                 OutlinedButton(
-                                    onClick = { NotificationBridge.requestIgnoreBatteryOptimizations(context) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  NotificationBridge.requestIgnoreBatteryOptimizations(context) },
                                     modifier = Modifier.testTag("settings_battery_button")
                                 ) {
                                     Icon(AppIcons.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -275,6 +276,7 @@ fun PermissionsKeepAliveScreen(
                                 Switch(
                                     checked = settings.rootKeepAliveEnabled,
                                     onCheckedChange = { checked ->
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         viewModel.saveSettings(settings.copy(rootKeepAliveEnabled = checked))
                                         if (checked) {
                                             viewModel.applyRootKeepAlive(context)
@@ -288,13 +290,13 @@ fun PermissionsKeepAliveScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = { viewModel.checkRootStatus() },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.checkRootStatus() },
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text("检测 su 权限")
                                 }
                                 Button(
-                                    onClick = { viewModel.applyRootKeepAlive(context) },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.applyRootKeepAlive(context) },
                                     modifier = Modifier
                                         .weight(1.3f)
                                         .testTag("apply_root_keepalive_button")
@@ -323,7 +325,7 @@ fun PermissionsKeepAliveScreen(
                                 }
                                 if (!hasPostNotifPermission) {
                                     OutlinedButton(
-                                        onClick = { postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                                         modifier = Modifier.testTag("request_post_notif_button")
                                     ) {
                                         Text("授权")

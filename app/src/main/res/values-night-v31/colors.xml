@@ -2,4 +2,6 @@
 <resources>
     <color name="monet_icon_bg">@android:color/system_accent1_800</color>
     <color name="monet_icon_fg">@android:color/system_accent1_200</color>
+    <color name="monet_icon_fg_soft">@android:color/system_accent1_300</color>
+    <color name="monet_icon_accent">@android:color/system_accent2_200</color>
 </resources>

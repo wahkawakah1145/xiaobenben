@@ -513,7 +513,7 @@ fun SettingsSearchArrivalBanner(
                 modifier = Modifier.weight(1f)
             )
             IconButton(
-                onClick = onDismiss,
+                onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() },
                 modifier = Modifier.size(28.dp)
             ) {
                 Icon(

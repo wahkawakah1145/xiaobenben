@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
-import com.example.ui.theme.AppIcons
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,22 +63,42 @@ import com.example.model.AnalyticsGranularity
 import com.example.model.CategorySplitter
 import com.example.model.ChannelSplitter
 import com.example.model.CurrencyCatalog
+import com.example.model.FeatureTipsCatalog
 import com.example.model.LedgerTransaction
 import com.example.model.TransactionType
+import com.example.ui.theme.AppHaptics
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ExpenseCoral
 import com.example.ui.theme.IncomeJade
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TreeMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 enum class TrendChartStyle(val label: String) {
-    BAR("柱状图"),
-    LINE("折线图"),
-    AREA("面积图")
+    AREA("折线图"),
+    BAR("柱状图")
+}
+
+enum class TrendTimeRange(val label: String) {
+    ALL("所有"),
+    YEAR("年"),
+    MONTH("月"),
+    WEEK("周"),
+    DAY("日")
+}
+
+enum class TrendPointPrecision(val label: String, val unitTitle: String) {
+    AUTO("自动", "自动"),
+    YEAR("按年", "按年"),
+    MONTH("按月", "按月"),
+    DAY("按日", "按日"),
+    HOUR("按时", "按时"),
+    MINUTE("按分", "按分")
 }
 
 enum class TrendMetricMode(val label: String) {
@@ -110,10 +126,66 @@ data class TrendBucketPoint(
 }
 
 object SpendingTrendCalculator {
+    private const val MAX_DENSE_BUCKETS = 96
+
+    fun resolveEffectivePrecision(
+        timeRange: TrendTimeRange,
+        requested: TrendPointPrecision,
+        rangeStartMillis: Long,
+        rangeEndMillis: Long
+    ): TrendPointPrecision {
+        if (requested != TrendPointPrecision.AUTO) return requested
+        return when (timeRange) {
+            TrendTimeRange.ALL -> {
+                val spanDays = ((rangeEndMillis - rangeStartMillis).coerceAtLeast(0L) / 86_400_000L)
+                when {
+                    spanDays > 730L -> TrendPointPrecision.YEAR
+                    spanDays > 45L -> TrendPointPrecision.MONTH
+                    spanDays > 2L -> TrendPointPrecision.DAY
+                    else -> TrendPointPrecision.HOUR
+                }
+            }
+            TrendTimeRange.YEAR -> TrendPointPrecision.MONTH
+            TrendTimeRange.MONTH -> TrendPointPrecision.DAY
+            TrendTimeRange.WEEK -> TrendPointPrecision.DAY
+            TrendTimeRange.DAY -> TrendPointPrecision.HOUR
+        }
+    }
+
     fun buildSeries(
         transactions: List<LedgerTransaction>,
         granularity: AnalyticsGranularity,
         periodOffset: Int,
+        baseCurrencyCode: String = "CNY",
+        ratesToCny: Map<String, Double> = CurrencyCatalog.defaultRatesToCny,
+        categoryFilter: String? = null,
+        channelFilter: String? = null,
+        referenceTimeMillis: Long = System.currentTimeMillis()
+    ): Pair<String, List<TrendBucketPoint>> {
+        val range = when (granularity) {
+            AnalyticsGranularity.YEAR -> TrendTimeRange.YEAR
+            AnalyticsGranularity.MONTH -> TrendTimeRange.MONTH
+            AnalyticsGranularity.WEEK -> TrendTimeRange.WEEK
+            AnalyticsGranularity.DAY -> TrendTimeRange.DAY
+        }
+        return buildSeries(
+            transactions = transactions,
+            timeRange = range,
+            precision = TrendPointPrecision.AUTO,
+            periodOffset = periodOffset,
+            baseCurrencyCode = baseCurrencyCode,
+            ratesToCny = ratesToCny,
+            categoryFilter = categoryFilter,
+            channelFilter = channelFilter,
+            referenceTimeMillis = referenceTimeMillis
+        )
+    }
+
+    fun buildSeries(
+        transactions: List<LedgerTransaction>,
+        timeRange: TrendTimeRange,
+        precision: TrendPointPrecision = TrendPointPrecision.AUTO,
+        periodOffset: Int = 0,
         baseCurrencyCode: String = "CNY",
         ratesToCny: Map<String, Double> = CurrencyCatalog.defaultRatesToCny,
         categoryFilter: String? = null,
@@ -130,44 +202,57 @@ object SpendingTrendCalculator {
             CurrencyExchangeManager.convertCents(tx.amountCents, tx.currencyCode, baseCurrencyCode, ratesToCny)
 
         val baseCal = Calendar.getInstance().apply { timeInMillis = referenceTimeMillis }
-        val buckets = mutableListOf<Triple<String, String, Pair<Long, Long>>>()
-        val periodTitle: String
+        val rangeStart: Long
+        val rangeEnd: Long
+        val rangeLabel: String
 
-        when (granularity) {
-            AnalyticsGranularity.YEAR -> {
-                baseCal.add(Calendar.YEAR, periodOffset)
-                val targetYear = baseCal.get(Calendar.YEAR)
-                periodTitle = "${targetYear}年（按月）"
-                for (m in 0..11) {
-                    val start = Calendar.getInstance().apply {
-                        set(targetYear, m, 1, 0, 0, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }.timeInMillis
-                    val end = Calendar.getInstance().apply {
-                        set(targetYear, m, 1, 0, 0, 0)
-                        set(Calendar.MILLISECOND, 0)
-                        add(Calendar.MONTH, 1)
-                    }.timeInMillis
-                    buckets.add(Triple("${m + 1}月", "${targetYear}年${m + 1}月", start to end))
+        when (timeRange) {
+            TrendTimeRange.ALL -> {
+                if (filtered.isEmpty()) {
+                    rangeStart = referenceTimeMillis
+                    rangeEnd = referenceTimeMillis + 1L
+                    rangeLabel = "全部时间"
+                } else {
+                    val minTs = filtered.minOf { it.occurredAtMillis }
+                    val maxTs = filtered.maxOf { it.occurredAtMillis }
+                    rangeStart = minTs
+                    rangeEnd = maxTs + 1L
+                    val ymFmt = SimpleDateFormat("yyyy-MM", Locale.US)
+                    val sTxt = ymFmt.format(Date(minTs))
+                    val eTxt = ymFmt.format(Date(maxTs))
+                    rangeLabel = if (sTxt == eTxt) "全部时间（$sTxt）" else "全部时间（$sTxt 至 $eTxt）"
                 }
             }
-            AnalyticsGranularity.MONTH -> {
+            TrendTimeRange.YEAR -> {
+                baseCal.add(Calendar.YEAR, periodOffset)
+                val targetYear = baseCal.get(Calendar.YEAR)
+                rangeStart = Calendar.getInstance().apply {
+                    set(targetYear, Calendar.JANUARY, 1, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                rangeEnd = Calendar.getInstance().apply {
+                    set(targetYear + 1, Calendar.JANUARY, 1, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                rangeLabel = "${targetYear}年"
+            }
+            TrendTimeRange.MONTH -> {
                 baseCal.set(Calendar.DAY_OF_MONTH, 1)
                 baseCal.add(Calendar.MONTH, periodOffset)
                 val year = baseCal.get(Calendar.YEAR)
                 val month = baseCal.get(Calendar.MONTH)
-                val daysInMonth = baseCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-                periodTitle = "${year}年${month + 1}月（按日）"
-                for (d in 1..daysInMonth) {
-                    val start = Calendar.getInstance().apply {
-                        set(year, month, d, 0, 0, 0)
-                        set(Calendar.MILLISECOND, 0)
-                    }.timeInMillis
-                    val end = start + 86_400_000L
-                    buckets.add(Triple("${d}日", "${year}-${"%02d".format(month + 1)}-${"%02d".format(d)}", start to end))
-                }
+                rangeStart = Calendar.getInstance().apply {
+                    set(year, month, 1, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                rangeEnd = Calendar.getInstance().apply {
+                    set(year, month, 1, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    add(Calendar.MONTH, 1)
+                }.timeInMillis
+                rangeLabel = "${year}年${month + 1}月"
             }
-            AnalyticsGranularity.WEEK -> {
+            TrendTimeRange.WEEK -> {
                 baseCal.firstDayOfWeek = Calendar.MONDAY
                 baseCal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
                 baseCal.set(Calendar.HOUR_OF_DAY, 0)
@@ -175,58 +260,198 @@ object SpendingTrendCalculator {
                 baseCal.set(Calendar.SECOND, 0)
                 baseCal.set(Calendar.MILLISECOND, 0)
                 baseCal.add(Calendar.WEEK_OF_YEAR, periodOffset)
-                val startOfWeek = baseCal.timeInMillis
+                rangeStart = baseCal.timeInMillis
+                rangeEnd = rangeStart + 7L * 86_400_000L
                 val endLabelCal = (baseCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 6) }
                 val mdFmt = SimpleDateFormat("MM-dd", Locale.US)
-                val fullFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-                periodTitle = "${mdFmt.format(Date(startOfWeek))} 至 ${mdFmt.format(Date(endLabelCal.timeInMillis))}（按日）"
-                val weekNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-                for (i in 0..6) {
-                    val dayStart = startOfWeek + i * 86_400_000L
-                    val dayEnd = dayStart + 86_400_000L
-                    buckets.add(Triple(weekNames[i], "${fullFmt.format(Date(dayStart))} ${weekNames[i]}", dayStart to dayEnd))
-                }
+                rangeLabel = "${mdFmt.format(Date(rangeStart))} 至 ${mdFmt.format(Date(endLabelCal.timeInMillis))}"
             }
-            AnalyticsGranularity.DAY -> {
+            TrendTimeRange.DAY -> {
                 baseCal.set(Calendar.HOUR_OF_DAY, 0)
                 baseCal.set(Calendar.MINUTE, 0)
                 baseCal.set(Calendar.SECOND, 0)
                 baseCal.set(Calendar.MILLISECOND, 0)
                 baseCal.add(Calendar.DAY_OF_YEAR, periodOffset)
-                val dayStart = baseCal.timeInMillis
-                val fullDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(dayStart))
-                periodTitle = "$fullDate（按时段）"
-                for (h in 0..23) {
-                    val hStart = dayStart + h * 3_600_000L
-                    val hEnd = hStart + 3_600_000L
-                    buckets.add(Triple("${h}时", "$fullDate ${"%02d".format(h)}:00-${"%02d".format(h)}:59", hStart to hEnd))
-                }
+                rangeStart = baseCal.timeInMillis
+                rangeEnd = rangeStart + 86_400_000L
+                rangeLabel = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(rangeStart))
             }
         }
 
-        val points = buckets.map { (shortLabel, fullLabel, range) ->
-            var exp = 0L
-            var inc = 0L
-            var count = 0
-            filtered.forEach { tx ->
-                if (tx.occurredAtMillis in range.first until range.second) {
-                    count++
-                    when (tx.txType) {
-                        TransactionType.EXPENSE -> exp += toBase(tx)
-                        TransactionType.INCOME -> inc += toBase(tx)
-                        TransactionType.TRANSFER -> Unit
+        val effectivePrecision = resolveEffectivePrecision(timeRange, precision, rangeStart, rangeEnd)
+        val periodTitle = "$rangeLabel（${effectivePrecision.unitTitle}）"
+        val inRangeTxs = if (timeRange == TrendTimeRange.ALL) {
+            filtered
+        } else {
+            filtered.filter { it.occurredAtMillis in rangeStart until rangeEnd }
+        }
+
+        if (timeRange == TrendTimeRange.ALL && inRangeTxs.isEmpty()) {
+            return periodTitle to emptyList()
+        }
+
+        val denseBuckets = buildDenseBucketsIfSmall(timeRange, effectivePrecision, rangeStart, rangeEnd)
+        if (denseBuckets != null) {
+            val points = denseBuckets.map { (shortLabel, fullLabel, range) ->
+                var exp = 0L
+                var inc = 0L
+                var count = 0
+                inRangeTxs.forEach { tx ->
+                    if (tx.occurredAtMillis in range.first until range.second) {
+                        count++
+                        when (tx.txType) {
+                            TransactionType.EXPENSE -> exp += toBase(tx)
+                            TransactionType.INCOME -> inc += toBase(tx)
+                            TransactionType.TRANSFER -> Unit
+                        }
                     }
                 }
+                TrendBucketPoint(
+                    shortLabel = shortLabel,
+                    fullLabel = fullLabel,
+                    expenseCents = exp,
+                    incomeCents = inc,
+                    txCount = count
+                )
             }
+            return periodTitle to points
+        }
+
+        val grouped = TreeMap<Long, MutableTriple>()
+        val cal = Calendar.getInstance()
+        inRangeTxs.forEach { tx ->
+            cal.timeInMillis = tx.occurredAtMillis
+            val bucketKey = truncateToPrecisionStart(cal, effectivePrecision)
+            val acc = grouped.getOrPut(bucketKey) { MutableTriple() }
+            acc.count++
+            when (tx.txType) {
+                TransactionType.EXPENSE -> acc.expense += toBase(tx)
+                TransactionType.INCOME -> acc.income += toBase(tx)
+                TransactionType.TRANSFER -> Unit
+            }
+        }
+        val points = grouped.entries.map { (bucketStart, acc) ->
+            val (shortL, fullL) = formatBucketLabels(bucketStart, timeRange, effectivePrecision)
             TrendBucketPoint(
-                shortLabel = shortLabel,
-                fullLabel = fullLabel,
-                expenseCents = exp,
-                incomeCents = inc,
-                txCount = count
+                shortLabel = shortL,
+                fullLabel = fullL,
+                expenseCents = acc.expense,
+                incomeCents = acc.income,
+                txCount = acc.count
             )
         }
         return periodTitle to points
+    }
+
+    private class MutableTriple(
+        var expense: Long = 0L,
+        var income: Long = 0L,
+        var count: Int = 0
+    )
+
+    private fun truncateToPrecisionStart(cal: Calendar, precision: TrendPointPrecision): Long {
+        cal.set(Calendar.MILLISECOND, 0)
+        cal.set(Calendar.SECOND, 0)
+        when (precision) {
+            TrendPointPrecision.YEAR -> {
+                cal.set(Calendar.MONTH, Calendar.JANUARY)
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+            }
+            TrendPointPrecision.MONTH -> {
+                cal.set(Calendar.DAY_OF_MONTH, 1)
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+            }
+            TrendPointPrecision.DAY -> {
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+            }
+            TrendPointPrecision.HOUR -> {
+                cal.set(Calendar.MINUTE, 0)
+            }
+            TrendPointPrecision.MINUTE, TrendPointPrecision.AUTO -> Unit
+        }
+        return cal.timeInMillis
+    }
+
+    private fun advanceOnePrecision(cal: Calendar, precision: TrendPointPrecision) {
+        when (precision) {
+            TrendPointPrecision.YEAR -> cal.add(Calendar.YEAR, 1)
+            TrendPointPrecision.MONTH -> cal.add(Calendar.MONTH, 1)
+            TrendPointPrecision.DAY -> cal.add(Calendar.DAY_OF_YEAR, 1)
+            TrendPointPrecision.HOUR -> cal.add(Calendar.HOUR_OF_DAY, 1)
+            TrendPointPrecision.MINUTE, TrendPointPrecision.AUTO -> cal.add(Calendar.MINUTE, 1)
+        }
+    }
+
+    private fun formatBucketLabels(
+        bucketStart: Long,
+        timeRange: TrendTimeRange,
+        precision: TrendPointPrecision
+    ): Pair<String, String> {
+        val cal = Calendar.getInstance().apply { timeInMillis = bucketStart }
+        val y = cal.get(Calendar.YEAR)
+        val m = cal.get(Calendar.MONTH) + 1
+        val d = cal.get(Calendar.DAY_OF_MONTH)
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        val min = cal.get(Calendar.MINUTE)
+        return when (precision) {
+            TrendPointPrecision.YEAR -> "${y}年" to "${y}年"
+            TrendPointPrecision.MONTH -> {
+                val shortL = if (timeRange == TrendTimeRange.YEAR) "${m}月" else "%02d-%02d".format(y % 100, m)
+                shortL to "${y}年${m}月"
+            }
+            TrendPointPrecision.DAY -> {
+                val fullDate = "%04d-%02d-%02d".format(y, m, d)
+                val shortL = when (timeRange) {
+                    TrendTimeRange.MONTH -> "${d}日"
+                    TrendTimeRange.WEEK -> {
+                        val names = arrayOf("", "周日", "周一", "周二", "周三", "周四", "周五", "周六")
+                        names.getOrElse(cal.get(Calendar.DAY_OF_WEEK)) { "${d}日" }
+                    }
+                    else -> "%02d-%02d".format(m, d)
+                }
+                shortL to fullDate
+            }
+            TrendPointPrecision.HOUR -> {
+                val fullDate = "%04d-%02d-%02d".format(y, m, d)
+                val shortL = if (timeRange == TrendTimeRange.DAY) "${h}时" else "%02d-%02d %02d时".format(m, d, h)
+                shortL to "$fullDate %02d:00-%02d:59".format(h, h)
+            }
+            TrendPointPrecision.MINUTE, TrendPointPrecision.AUTO -> {
+                val fullDate = "%04d-%02d-%02d".format(y, m, d)
+                val shortL = if (timeRange == TrendTimeRange.DAY) {
+                    "%02d:%02d".format(h, min)
+                } else {
+                    "%02d-%02d %02d:%02d".format(m, d, h, min)
+                }
+                shortL to "$fullDate %02d:%02d".format(h, min)
+            }
+        }
+    }
+
+    private fun buildDenseBucketsIfSmall(
+        timeRange: TrendTimeRange,
+        precision: TrendPointPrecision,
+        rangeStart: Long,
+        rangeEnd: Long
+    ): List<Triple<String, String, Pair<Long, Long>>>? {
+        if (precision == TrendPointPrecision.MINUTE) return null
+        val startCal = Calendar.getInstance().apply { timeInMillis = rangeStart }
+        val alignedStart = truncateToPrecisionStart(startCal, precision)
+        val cursor = Calendar.getInstance().apply { timeInMillis = alignedStart }
+        val result = ArrayList<Triple<String, String, Pair<Long, Long>>>(32)
+        while (cursor.timeInMillis < rangeEnd) {
+            if (result.size >= MAX_DENSE_BUCKETS) return null
+            val bStart = cursor.timeInMillis
+            advanceOnePrecision(cursor, precision)
+            val bEnd = cursor.timeInMillis
+            val (shortL, fullL) = formatBucketLabels(bStart, timeRange, precision)
+            result.add(Triple(shortL, fullL, bStart to bEnd))
+        }
+        return result
     }
 }
 
@@ -253,9 +478,10 @@ fun SpendingTrendChartDialog(
         }
     }
 
-    var granularity by remember { mutableStateOf(AnalyticsGranularity.MONTH) }
+    var timeRange by remember { mutableStateOf(TrendTimeRange.MONTH) }
+    var pointPrecision by remember { mutableStateOf(TrendPointPrecision.AUTO) }
     var periodOffset by remember { mutableIntStateOf(initialMonthOffset) }
-    var chartStyle by remember { mutableStateOf(TrendChartStyle.LINE) }
+    var chartStyle by remember { mutableStateOf(TrendChartStyle.AREA) }
     var metricMode by remember { mutableStateOf(TrendMetricMode.EXPENSE) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedChannel by remember { mutableStateOf<String?>(null) }
@@ -263,7 +489,11 @@ fun SpendingTrendChartDialog(
     var channelMenuOpen by remember { mutableStateOf(false) }
 
     val availableCategories = remember(transactions) {
-        transactions.map { it.category.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+        transactions.flatMap { CategorySplitter.splitCategories(it.category) }
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
     }
     val availableChannels = remember(transactions) {
         transactions.flatMap { ChannelSplitter.splitChannels(it.channel) }
@@ -275,7 +505,8 @@ fun SpendingTrendChartDialog(
 
     val (periodTitle, points) = remember(
         transactions,
-        granularity,
+        timeRange,
+        pointPrecision,
         periodOffset,
         baseCurrencyCode,
         ratesToCny,
@@ -284,7 +515,8 @@ fun SpendingTrendChartDialog(
     ) {
         SpendingTrendCalculator.buildSeries(
             transactions = transactions,
-            granularity = granularity,
+            timeRange = timeRange,
+            precision = pointPrecision,
             periodOffset = periodOffset,
             baseCurrencyCode = baseCurrencyCode,
             ratesToCny = ratesToCny,
@@ -294,7 +526,7 @@ fun SpendingTrendChartDialog(
     }
 
     var activeIndex by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(periodTitle, granularity, selectedCategory, selectedChannel, metricMode) {
+    LaunchedEffect(periodTitle, timeRange, pointPrecision, selectedCategory, selectedChannel, metricMode) {
         activeIndex = points.indices.maxByOrNull { points[it].metricValueCents(metricMode) }
             ?.takeIf { points[it].txCount > 0 }
     }
@@ -323,7 +555,6 @@ fun SpendingTrendChartDialog(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -346,7 +577,7 @@ fun SpendingTrendChartDialog(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "$scopeTitle · 按住图表左右滑动查看坐标",
+                                text = scopeTitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -355,33 +586,40 @@ fun SpendingTrendChartDialog(
                         }
                     }
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = {
+                            AppHaptics.click()
+                            onDismiss()
+                        },
                         modifier = Modifier.testTag("trend_chart_close_button")
                     ) {
                         Icon(Icons.Rounded.Close, contentDescription = "关闭趋势图")
                     }
                 }
 
-                // Granularity selector
+                DismissibleHintBanner(
+                    tipId = FeatureTipsCatalog.TREND_CHART_SCRUB,
+                    text = "按住图表左右滑动查看任意坐标点，支持「所有」时间维度及年/月/日/时/分坐标精度"
+                )
+
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    AnalyticsGranularity.entries.forEachIndexed { idx, gran ->
+                    TrendTimeRange.entries.forEachIndexed { idx, range ->
                         SegmentedButton(
-                            selected = granularity == gran,
+                            selected = timeRange == range,
                             onClick = {
-                                if (granularity != gran) {
-                                    granularity = gran
+                                AppHaptics.click()
+                                if (timeRange != range) {
+                                    timeRange = range
                                     periodOffset = 0
                                 }
                             },
-                            shape = SegmentedButtonDefaults.itemShape(idx, AnalyticsGranularity.entries.size),
-                            modifier = Modifier.testTag("trend_gran_${gran.name}")
+                            shape = SegmentedButtonDefaults.itemShape(idx, TrendTimeRange.entries.size),
+                            modifier = Modifier.testTag("trend_gran_${range.name}")
                         ) {
-                            Text(gran.label, style = MaterialTheme.typography.labelMedium)
+                            Text(range.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                         }
                     }
                 }
 
-                // Period navigation row
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -394,29 +632,42 @@ fun SpendingTrendChartDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        IconButton(onClick = { periodOffset -= 1 }) {
+                        IconButton(
+                            onClick = {
+                                AppHaptics.click()
+                                periodOffset -= 1
+                            },
+                            enabled = timeRange != TrendTimeRange.ALL
+                        ) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "上一周期")
                         }
                         Text(
                             text = periodTitle,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         IconButton(
-                            onClick = { if (periodOffset < 0) periodOffset += 1 },
-                            enabled = periodOffset < 0
+                            onClick = {
+                                AppHaptics.click()
+                                if (periodOffset < 0) periodOffset += 1
+                            },
+                            enabled = timeRange != TrendTimeRange.ALL && periodOffset < 0
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "下一周期")
                         }
                     }
                 }
 
-                // Chart style selector: 柱状图 / 折线图 / 面积图
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     TrendChartStyle.entries.forEachIndexed { idx, style ->
                         SegmentedButton(
                             selected = chartStyle == style,
-                            onClick = { chartStyle = style },
+                            onClick = {
+                                AppHaptics.click()
+                                chartStyle = style
+                            },
                             shape = SegmentedButtonDefaults.itemShape(idx, TrendChartStyle.entries.size),
                             modifier = Modifier.testTag("trend_style_${style.name}")
                         ) {
@@ -425,7 +676,31 @@ fun SpendingTrendChartDialog(
                     }
                 }
 
-                // Metric & Category / Channel filters
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "精度",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TrendPointPrecision.entries.forEach { prec ->
+                        FilterChip(
+                            selected = pointPrecision == prec,
+                            onClick = {
+                                AppHaptics.click()
+                                pointPrecision = prec
+                            },
+                            label = { Text(prec.label) },
+                            modifier = Modifier.testTag("trend_precision_${prec.name}")
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -436,7 +711,10 @@ fun SpendingTrendChartDialog(
                     TrendMetricMode.entries.forEach { mode ->
                         FilterChip(
                             selected = metricMode == mode,
-                            onClick = { metricMode = mode },
+                            onClick = {
+                                AppHaptics.click()
+                                metricMode = mode
+                            },
                             label = { Text(mode.label) },
                             modifier = Modifier.testTag("trend_metric_${mode.name}")
                         )
@@ -445,7 +723,10 @@ fun SpendingTrendChartDialog(
                     Box {
                         FilterChip(
                             selected = selectedCategory != null,
-                            onClick = { categoryMenuOpen = true },
+                            onClick = {
+                                AppHaptics.click()
+                                categoryMenuOpen = true
+                            },
                             label = { Text(selectedCategory?.let { "分类:$it" } ?: "全部分类") },
                             modifier = Modifier.testTag("trend_filter_category")
                         )
@@ -456,6 +737,7 @@ fun SpendingTrendChartDialog(
                             DropdownMenuItem(
                                 text = { Text("全部分类") },
                                 onClick = {
+                                    AppHaptics.click()
                                     selectedCategory = null
                                     categoryMenuOpen = false
                                 }
@@ -464,6 +746,7 @@ fun SpendingTrendChartDialog(
                                 DropdownMenuItem(
                                     text = { Text(cat) },
                                     onClick = {
+                                        AppHaptics.click()
                                         selectedCategory = cat
                                         categoryMenuOpen = false
                                     }
@@ -475,7 +758,10 @@ fun SpendingTrendChartDialog(
                     Box {
                         FilterChip(
                             selected = selectedChannel != null,
-                            onClick = { channelMenuOpen = true },
+                            onClick = {
+                                AppHaptics.click()
+                                channelMenuOpen = true
+                            },
                             label = { Text(selectedChannel?.let { "渠道:$it" } ?: "全部渠道") },
                             modifier = Modifier.testTag("trend_filter_channel")
                         )
@@ -486,6 +772,7 @@ fun SpendingTrendChartDialog(
                             DropdownMenuItem(
                                 text = { Text("全部渠道") },
                                 onClick = {
+                                    AppHaptics.click()
                                     selectedChannel = null
                                     channelMenuOpen = false
                                 }
@@ -494,6 +781,7 @@ fun SpendingTrendChartDialog(
                                 DropdownMenuItem(
                                     text = { Text(ch) },
                                     onClick = {
+                                        AppHaptics.click()
                                         selectedChannel = ch
                                         channelMenuOpen = false
                                     }
@@ -503,7 +791,6 @@ fun SpendingTrendChartDialog(
                     }
                 }
 
-                // Live coordinate readout card
                 val inspectedPoint = activeIndex?.let { points.getOrNull(it) }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -561,7 +848,7 @@ fun SpendingTrendChartDialog(
                             }
                         } else {
                             Text(
-                                text = "当前周期共 $totalTxCount 笔 · 按住下方图表滑动查看任意时间点坐标",
+                                text = "当前范围共 $totalTxCount 笔账单",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -569,17 +856,20 @@ fun SpendingTrendChartDialog(
                     }
                 }
 
-                // Interactive Chart Canvas with hold-and-slide scrubbing
                 InteractiveTrendCanvas(
                     points = points,
                     chartStyle = chartStyle,
                     metricMode = metricMode,
                     currencySymbol = currencySymbol,
                     activeIndex = activeIndex,
-                    onActiveIndexChange = { activeIndex = it }
+                    onActiveIndexChange = { nextIdx ->
+                        if (nextIdx != activeIndex && nextIdx != null) {
+                            AppHaptics.gesture()
+                        }
+                        activeIndex = nextIdx
+                    }
                 )
 
-                // Period summary footer
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -664,7 +954,6 @@ private fun InteractiveTrendCanvas(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Top & Mid Y-axis legend strip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -750,7 +1039,6 @@ private fun InteractiveTrendCanvas(
 
                     val zeroY = yFor(0L)
 
-                    // Horizontal dashed grid lines
                     val gridEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                     for (step in 0..3) {
                         val gy = topPad + chartH * (step / 3f)
@@ -763,7 +1051,6 @@ private fun InteractiveTrendCanvas(
                         )
                     }
 
-                    // Baseline at y = 0
                     drawLine(
                         color = outlineColor.copy(alpha = 0.85f),
                         start = Offset(leftPad, zeroY),
@@ -771,7 +1058,7 @@ private fun InteractiveTrendCanvas(
                         strokeWidth = 1.2.dp.toPx()
                     )
 
-                    fun drawLineOrAreaSeries(values: List<Long>, color: Color, fillArea: Boolean) {
+                    fun drawAreaLineSeries(values: List<Long>, color: Color) {
                         if (values.isEmpty()) return
                         val strokePath = Path()
                         val areaPath = Path()
@@ -794,7 +1081,7 @@ private fun InteractiveTrendCanvas(
                                 areaPath.close()
                             }
                         }
-                        if (fillArea) {
+                        if (values.size > 1) {
                             drawPath(
                                 path = areaPath,
                                 brush = Brush.verticalGradient(
@@ -817,16 +1104,8 @@ private fun InteractiveTrendCanvas(
                             values.forEachIndexed { idx, v ->
                                 val px = xFor(idx)
                                 val py = yFor(v)
-                                drawCircle(
-                                    color = surfaceColor,
-                                    radius = 3.5.dp.toPx(),
-                                    center = Offset(px, py)
-                                )
-                                drawCircle(
-                                    color = color,
-                                    radius = 2.2.dp.toPx(),
-                                    center = Offset(px, py)
-                                )
+                                drawCircle(color = surfaceColor, radius = 3.5.dp.toPx(), center = Offset(px, py))
+                                drawCircle(color = color, radius = 2.2.dp.toPx(), center = Offset(px, py))
                             }
                         }
                     }
@@ -877,22 +1156,16 @@ private fun InteractiveTrendCanvas(
                                 }
                             }
                         }
-                        TrendChartStyle.LINE, TrendChartStyle.AREA -> {
-                            val fillArea = chartStyle == TrendChartStyle.AREA
+                        TrendChartStyle.AREA -> {
                             if (metricMode == TrendMetricMode.COMPARE) {
-                                drawLineOrAreaSeries(points.map { it.incomeCents }, IncomeJade, fillArea)
-                                drawLineOrAreaSeries(points.map { it.expenseCents }, ExpenseCoral, fillArea)
+                                drawAreaLineSeries(points.map { it.incomeCents }, IncomeJade)
+                                drawAreaLineSeries(points.map { it.expenseCents }, ExpenseCoral)
                             } else {
-                                drawLineOrAreaSeries(
-                                    points.map { it.metricValueCents(metricMode) },
-                                    primarySeriesColor,
-                                    fillArea
-                                )
+                                drawAreaLineSeries(points.map { it.metricValueCents(metricMode) }, primarySeriesColor)
                             }
                         }
                     }
 
-                    // Active scrubbing crosshair & highlight marker
                     activeIndex?.takeIf { it in points.indices }?.let { selIdx ->
                         val sx = xFor(selIdx)
                         drawLine(
@@ -904,10 +1177,7 @@ private fun InteractiveTrendCanvas(
                         )
                         val pt = points[selIdx]
                         if (metricMode == TrendMetricMode.COMPARE) {
-                            listOf(
-                                pt.expenseCents to ExpenseCoral,
-                                pt.incomeCents to IncomeJade
-                            ).forEach { (v, c) ->
+                            listOf(pt.expenseCents to ExpenseCoral, pt.incomeCents to IncomeJade).forEach { (v, c) ->
                                 val sy = yFor(v)
                                 drawCircle(color = c.copy(alpha = 0.25f), radius = 10.dp.toPx(), center = Offset(sx, sy))
                                 drawCircle(color = surfaceColor, radius = 5.5.dp.toPx(), center = Offset(sx, sy))
@@ -924,7 +1194,6 @@ private fun InteractiveTrendCanvas(
             }
         }
 
-        // X-axis tick labels (first, middle, last)
         if (points.isNotEmpty()) {
             val midIdx = points.size / 2
             Row(

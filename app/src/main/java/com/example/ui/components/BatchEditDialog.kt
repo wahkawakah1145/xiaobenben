@@ -91,7 +91,7 @@ fun BatchSelectionActionBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconButton(
-                        onClick = onClearSelection,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onClearSelection() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("batch_clear_selection_button")
@@ -110,7 +110,7 @@ fun BatchSelectionActionBar(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
-                        onClick = onInvertSelection,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onInvertSelection() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -119,7 +119,7 @@ fun BatchSelectionActionBar(
                         Text("反选")
                     }
                     TextButton(
-                        onClick = onToggleSelectAll,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onToggleSelectAll() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -141,7 +141,7 @@ fun BatchSelectionActionBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilledTonalButton(
-                    onClick = onQuickAnalyze,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onQuickAnalyze() },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -159,7 +159,7 @@ fun BatchSelectionActionBar(
 
                 if (onRemoveFromBook != null) {
                     FilledTonalButton(
-                        onClick = onRemoveFromBook,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onRemoveFromBook() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -177,7 +177,7 @@ fun BatchSelectionActionBar(
                 }
 
                 FilledTonalButton(
-                    onClick = onAddToBooks,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onAddToBooks() },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -199,7 +199,7 @@ fun BatchSelectionActionBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = onBatchDelete,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onBatchDelete() },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -217,7 +217,7 @@ fun BatchSelectionActionBar(
                 }
 
                 Button(
-                    onClick = onBatchEdit,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onBatchEdit() },
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1.2f)
@@ -283,10 +283,9 @@ fun BatchEditTransactionsDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("批量编辑 $selectedCount 笔账单")
-                Text(
-                    text = "保持「不修改」的字段将保留原记录不变",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                com.example.ui.components.DismissibleHintBanner(
+                    tipId = com.example.model.FeatureTipsCatalog.BATCH_EDIT_HINT,
+                    text = "保持「不修改」的字段将保留原记录不变"
                 )
             }
         },
@@ -305,6 +304,7 @@ fun BatchEditTransactionsDialog(
                     FilterChip(
                         selected = selectedType == null,
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             selectedType = null
                             validationError = null
                         },
@@ -314,6 +314,7 @@ fun BatchEditTransactionsDialog(
                         FilterChip(
                             selected = selectedType == t,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 selectedType = t
                                 if (selectedCategory != null) {
                                     val allowed = when (t) {
@@ -341,6 +342,7 @@ fun BatchEditTransactionsDialog(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             selectedCategory = null
                             validationError = null
                         },
@@ -350,6 +352,7 @@ fun BatchEditTransactionsDialog(
                         FilterChip(
                             selected = selectedCategory == cat,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 selectedCategory = cat
                                 validationError = null
                             },
@@ -367,6 +370,7 @@ fun BatchEditTransactionsDialog(
                     FilterChip(
                         selected = !useCustomChannel && selectedChannel == null,
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             useCustomChannel = false
                             selectedChannel = null
                             validationError = null
@@ -377,6 +381,7 @@ fun BatchEditTransactionsDialog(
                         FilterChip(
                             selected = !useCustomChannel && selectedChannel == item,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 useCustomChannel = false
                                 selectedChannel = item
                                 validationError = null
@@ -387,6 +392,7 @@ fun BatchEditTransactionsDialog(
                     FilterChip(
                         selected = useCustomChannel,
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             useCustomChannel = true
                             validationError = null
                         },
@@ -419,6 +425,7 @@ fun BatchEditTransactionsDialog(
                     FilterChip(
                         selected = selectedCurrency == null,
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             selectedCurrency = null
                             validationError = null
                         },
@@ -428,6 +435,7 @@ fun BatchEditTransactionsDialog(
                         FilterChip(
                             selected = selectedCurrency == c.code,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 selectedCurrency = c.code
                                 validationError = null
                             },
@@ -445,6 +453,7 @@ fun BatchEditTransactionsDialog(
                     Checkbox(
                         checked = editMerchant,
                         onCheckedChange = {
+                            com.example.ui.theme.AppHaptics.toggle()
                             editMerchant = it
                             validationError = null
                         },
@@ -477,6 +486,7 @@ fun BatchEditTransactionsDialog(
                     Checkbox(
                         checked = editNote,
                         onCheckedChange = {
+                            com.example.ui.theme.AppHaptics.toggle()
                             editNote = it
                             validationError = null
                         },
@@ -512,13 +522,14 @@ fun BatchEditTransactionsDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                 Text("取消")
             }
         },
         confirmButton = {
             FilledTonalButton(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     val resolvedChannel = if (useCustomChannel) {
                         val trimmed = customChannelInput.trim()
                         if (trimmed.isBlank()) {

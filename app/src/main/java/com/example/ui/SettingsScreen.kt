@@ -117,7 +117,7 @@ fun SettingsScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
-                                onClick = { searchQuery = "" },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  searchQuery = "" },
                                 modifier = Modifier.testTag("settings_search_clear")
                             ) {
                                 Icon(Icons.Rounded.Close, contentDescription = "清空设置搜索")
@@ -147,10 +147,9 @@ fun SettingsScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text("未找到匹配的设置项", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = "可尝试搜索：预算、分类、渠道、账单字段、通知日志、去重、汇率、AI、备份、导出、个性化、触感、DPI、图标、权限",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.SETTINGS_SEARCH_HINT,
+                                    text = "可尝试搜索：预算、分类、渠道、账单字段、通知日志、去重、汇率、AI、备份、导出、个性化、触感、DPI、图标、权限"
                                 )
                             }
                         }

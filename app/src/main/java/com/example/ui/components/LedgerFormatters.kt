@@ -5,7 +5,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +86,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -97,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.model.AppIconColorMode
 import com.example.model.AppIconStyle
 import com.example.model.BillFieldCatalog
 import com.example.model.BillFieldConfig
@@ -629,7 +633,7 @@ fun TransactionDetailSheet(
                                         }
                                         if (onUpdateTransactionBooks != null) {
                                             TextButton(
-                                                onClick = { showBookPickerDialog = true },
+                                                onClick = { com.example.ui.theme.AppHaptics.click();  showBookPickerDialog = true },
                                                 modifier = Modifier.testTag("detail_manage_books_button")
                                             ) {
                                                 Icon(
@@ -809,7 +813,7 @@ fun TransactionDetailSheet(
                 ) {
                     if (onMarkNonBill != null) {
                         OutlinedButton(
-                            onClick = onMarkNonBill,
+                            onClick = { com.example.ui.theme.AppHaptics.click(); onMarkNonBill() },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = ExpenseCoral),
                             modifier = Modifier
                                 .weight(1f)
@@ -821,7 +825,7 @@ fun TransactionDetailSheet(
                         }
                     }
                     Button(
-                        onClick = onConfirmPending,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onConfirmPending() },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("sheet_confirm_pending_button")
@@ -833,7 +837,7 @@ fun TransactionDetailSheet(
                 }
             } else if (onMarkNonBill != null && !transaction.rawNotification.isNullOrBlank()) {
                 OutlinedButton(
-                    onClick = onMarkNonBill,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onMarkNonBill() },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = ExpenseCoral),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -850,7 +854,7 @@ fun TransactionDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = onDelete,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onDelete() },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("delete_tx_button"),
@@ -861,7 +865,7 @@ fun TransactionDetailSheet(
                     Text("删除")
                 }
                 Button(
-                    onClick = onEdit,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onEdit() },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("edit_tx_button")
@@ -1141,6 +1145,7 @@ fun TransactionEditorDialog(
                                 )
                                 TextButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         clipboardManager.setText(AnnotatedString(rawRecord))
                                         rawCopied = true
                                     },
@@ -1267,6 +1272,7 @@ fun TransactionEditorDialog(
                                             count = TransactionType.entries.size
                                         ),
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedType = txType
                                             if (txType == TransactionType.INCOME && category !in incomeCategories) {
                                                 category = incomeCategories.firstOrNull() ?: "工资奖金"
@@ -1303,7 +1309,7 @@ fun TransactionEditorDialog(
                                 filteredCurrencies.forEach { c ->
                                     FilterChip(
                                         selected = selectedCurrency.equals(c.code, ignoreCase = true),
-                                        onClick = { selectedCurrency = c.code },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  selectedCurrency = c.code },
                                         label = { Text("${c.code} ${c.chineseName}") }
                                     )
                                 }
@@ -1343,29 +1349,40 @@ fun TransactionEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (selectedChannelTokens.size > 1) {
-                                        "${field.label}（已选 ${selectedChannelTokens.size} 项）"
+                                    text = if (multiSelectChannelMode || selectedChannelTokens.size > 1) {
+                                        "${field.label}（多选 · 已选 ${selectedChannelTokens.size} 项）"
                                     } else {
                                         field.label
                                     },
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                FilterChip(
-                                    selected = multiSelectChannelMode,
-                                    onClick = { multiSelectChannelMode = !multiSelectChannelMode },
-                                    label = { Text("1:n 多选", style = MaterialTheme.typography.labelSmall) },
-                                    modifier = Modifier.testTag("editor_channel_multiselect_toggle")
-                                )
+                                if (multiSelectChannelMode) {
+                                    TextButton(
+                                        onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
+                                            multiSelectChannelMode = false
+                                        },
+                                        modifier = Modifier.testTag("editor_channel_exit_multiselect")
+                                    ) {
+                                        Text("退出多选", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
+                            DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.EDITOR_LONG_PRESS_MULTISELECT,
+                                text = "长按任意支付渠道或分类标签即可开启 1:n 多选组合，再点选拼接多个标签"
+                            )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 quickChannels.forEach { item ->
                                     val isSelected = selectedChannelTokens.any { it.equals(item, ignoreCase = true) }
-                                    FilterChip(
+                                    EditorLongPressSelectableChip(
+                                        label = item,
                                         selected = isSelected,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             if (!multiSelectChannelMode) {
                                                 channel = item
                                             } else {
@@ -1379,7 +1396,18 @@ fun TransactionEditorDialog(
                                                 channel = ChannelSplitter.joinChannels(next)
                                             }
                                         },
-                                        label = { Text(item) }
+                                        onLongClick = {
+                                            com.example.ui.theme.AppHaptics.longPress()
+                                            multiSelectChannelMode = true
+                                            val current = ChannelSplitter.splitChannels(channel)
+                                            val next = if (current.any { it.equals(item, ignoreCase = true) }) {
+                                                current
+                                            } else {
+                                                (current + item).distinctBy { it.lowercase() }.take(5)
+                                            }
+                                            channel = ChannelSplitter.joinChannels(next)
+                                        },
+                                        modifier = Modifier.testTag("editor_channel_chip_$item")
                                     )
                                 }
                             }
@@ -1403,29 +1431,36 @@ fun TransactionEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (selectedCategoryTokens.size > 1) {
-                                        "${field.label}（已选 ${selectedCategoryTokens.size} 项）"
+                                    text = if (multiSelectCategoryMode || selectedCategoryTokens.size > 1) {
+                                        "${field.label}（多选 · 已选 ${selectedCategoryTokens.size} 项）"
                                     } else {
                                         field.label
                                     },
                                     style = MaterialTheme.typography.labelMedium
                                 )
-                                FilterChip(
-                                    selected = multiSelectCategoryMode,
-                                    onClick = { multiSelectCategoryMode = !multiSelectCategoryMode },
-                                    label = { Text("1:n 多选", style = MaterialTheme.typography.labelSmall) },
-                                    modifier = Modifier.testTag("editor_category_multiselect_toggle")
-                                )
+                                if (multiSelectCategoryMode) {
+                                    TextButton(
+                                        onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
+                                            multiSelectCategoryMode = false
+                                        },
+                                        modifier = Modifier.testTag("editor_category_exit_multiselect")
+                                    ) {
+                                        Text("退出多选", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                             }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 availableCategories.forEach { cat ->
                                     val isSelected = selectedCategoryTokens.any { it.equals(cat, ignoreCase = true) }
-                                    FilterChip(
+                                    EditorLongPressSelectableChip(
+                                        label = cat,
                                         selected = isSelected,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             if (!multiSelectCategoryMode) {
                                                 category = cat
                                             } else {
@@ -1439,7 +1474,18 @@ fun TransactionEditorDialog(
                                                 category = CategorySplitter.joinCategories(next)
                                             }
                                         },
-                                        label = { Text(cat) }
+                                        onLongClick = {
+                                            com.example.ui.theme.AppHaptics.longPress()
+                                            multiSelectCategoryMode = true
+                                            val current = CategorySplitter.splitCategories(category)
+                                            val next = if (current.any { it.equals(cat, ignoreCase = true) }) {
+                                                current
+                                            } else {
+                                                (current + cat).distinctBy { it.lowercase() }.take(4)
+                                            }
+                                            category = CategorySplitter.joinCategories(next)
+                                        },
+                                        modifier = Modifier.testTag("editor_category_chip_$cat")
                                     )
                                 }
                             }
@@ -1481,11 +1527,12 @@ fun TransactionEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 AssistChip(
-                                    onClick = { showDatePicker = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showDatePicker = true },
                                     label = { Text("日历选日期") }
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val now = Date(System.currentTimeMillis())
                                         dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
                                         timeText = SimpleDateFormat("HH:mm:ss", Locale.US).format(now)
@@ -1494,6 +1541,7 @@ fun TransactionEditorDialog(
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val millis = (parseDateTimeInputMillis(dateText, timeText) ?: System.currentTimeMillis()) - 3_600_000L
                                         val d = Date(millis)
                                         dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(d)
@@ -1503,6 +1551,7 @@ fun TransactionEditorDialog(
                                 )
                                 AssistChip(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         val millis = System.currentTimeMillis() - 86_400_000L
                                         val d = Date(millis)
                                         dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(d)
@@ -1520,7 +1569,7 @@ fun TransactionEditorDialog(
                 if (foldedEditableFields.isNotEmpty()) {
                     val foldedPreview = foldedEditableFields.take(4).joinToString("/") { it.label }
                     TextButton(
-                        onClick = { showMoreFields = !showMoreFields },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  showMoreFields = !showMoreFields },
                         modifier = Modifier.testTag("editor_toggle_extended_fields")
                     ) {
                         Text(
@@ -1564,14 +1613,9 @@ fun TransactionEditorDialog(
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text(
-                                        text = if (matchedSimilarTransactions.isEmpty()) {
-                                            "按商户/商品/渠道/分类等条件查找同特征账单"
-                                        } else {
-                                            "当前条件匹配到 ${matchedSimilarTransactions.size} 笔其他相似账单"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    com.example.ui.components.DismissibleHintBanner(
+                                        tipId = com.example.model.FeatureTipsCatalog.EDITOR_SIMILAR_MATCH,
+                                        text = "按商户/商品/渠道/分类等条件查找同特征账单"
                                     )
                                 }
                                 Text(
@@ -1597,6 +1641,7 @@ fun TransactionEditorDialog(
                                         FilterChip(
                                             selected = isPicked,
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 selectedSimilarCriteria = if (isPicked) {
                                                     selectedSimilarCriteria - criterion
                                                 } else {
@@ -1623,6 +1668,7 @@ fun TransactionEditorDialog(
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             TextButton(
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     val allIds = matchedSimilarTransactions.mapTo(LinkedHashSet()) { it.id }
                                                     selectedSimilarIds = if (selectedSimilarIds.size >= allIds.size) {
                                                         emptySet()
@@ -1638,6 +1684,7 @@ fun TransactionEditorDialog(
                                             }
                                             TextButton(
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     val allIds = matchedSimilarTransactions.mapTo(LinkedHashSet()) { it.id }
                                                     selectedSimilarIds = allIds - selectedSimilarIds
                                                 },
@@ -1676,6 +1723,7 @@ fun TransactionEditorDialog(
                                                     Checkbox(
                                                         checked = checked,
                                                         onCheckedChange = {
+                                                            com.example.ui.theme.AppHaptics.toggle()
                                                             selectedSimilarIds = if (checked) {
                                                                 selectedSimilarIds - sim.id
                                                             } else {
@@ -1725,32 +1773,32 @@ fun TransactionEditorDialog(
                                     ) {
                                         FilterChip(
                                             selected = syncTypeToSimilar,
-                                            onClick = { syncTypeToSimilar = !syncTypeToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncTypeToSimilar = !syncTypeToSimilar },
                                             label = { Text("收支(${selectedType.label})") }
                                         )
                                         FilterChip(
                                             selected = syncCategoryToSimilar,
-                                            onClick = { syncCategoryToSimilar = !syncCategoryToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncCategoryToSimilar = !syncCategoryToSimilar },
                                             label = { Text("分类($category)") }
                                         )
                                         FilterChip(
                                             selected = syncMerchantToSimilar,
-                                            onClick = { syncMerchantToSimilar = !syncMerchantToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncMerchantToSimilar = !syncMerchantToSimilar },
                                             label = { Text("商户") }
                                         )
                                         FilterChip(
                                             selected = syncChannelToSimilar,
-                                            onClick = { syncChannelToSimilar = !syncChannelToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncChannelToSimilar = !syncChannelToSimilar },
                                             label = { Text("渠道") }
                                         )
                                         FilterChip(
                                             selected = syncCurrencyToSimilar,
-                                            onClick = { syncCurrencyToSimilar = !syncCurrencyToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncCurrencyToSimilar = !syncCurrencyToSimilar },
                                             label = { Text("币种($selectedCurrency)") }
                                         )
                                         FilterChip(
                                             selected = syncNoteToSimilar,
-                                            onClick = { syncNoteToSimilar = !syncNoteToSimilar },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  syncNoteToSimilar = !syncNoteToSimilar },
                                             label = { Text("备注") }
                                         )
                                     }
@@ -1761,6 +1809,7 @@ fun TransactionEditorDialog(
                                     Button(
                                         enabled = selectedSimilarIds.isNotEmpty() && hasAnySyncField,
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val yuan = amountText.trim().toDoubleOrNull()
                                             if (yuan == null || yuan <= 0.0 || yuan > 10_000_000.0) {
                                                 validationError = "请输入有效的交易金额（大于 0）"
@@ -1827,7 +1876,7 @@ fun TransactionEditorDialog(
                     ) {
                         Checkbox(
                             checked = learnTemplateOnSave,
-                            onCheckedChange = { learnTemplateOnSave = it },
+                            onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  learnTemplateOnSave = it },
                             modifier = Modifier.testTag("editor_learn_template_checkbox")
                         )
                         Text(
@@ -1850,6 +1899,7 @@ fun TransactionEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     val yuan = amountText.trim().toDoubleOrNull()
                     if (yuan == null || yuan <= 0.0 || yuan > 10_000_000.0) {
                         validationError = "请输入有效的交易金额（大于 0）"
@@ -1891,14 +1941,14 @@ fun TransactionEditorDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (initialTransaction != null && onMarkAsNonBill != null) {
                     TextButton(
-                        onClick = onMarkAsNonBill,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onMarkAsNonBill() },
                         colors = ButtonDefaults.textButtonColors(contentColor = ExpenseCoral),
                         modifier = Modifier.testTag("editor_mark_non_bill_button")
                     ) {
                         Text("非账单")
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) {
                     Text("取消")
                 }
             }
@@ -1920,6 +1970,7 @@ fun TransactionEditorDialog(
             confirmButton = {
                 TextButton(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         datePickerState.selectedDateMillis?.let { utcMillis ->
                             val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                                 timeInMillis = utcMillis
@@ -1939,7 +1990,7 @@ fun TransactionEditorDialog(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showDatePicker = false }) {
                     Text("取消")
                 }
             }
@@ -1977,19 +2028,74 @@ private fun DrawScope.drawMinimalYenSymbol(
     drawLine(color, Offset(cx - arm * 0.92f, cy + scale * 0.22f), Offset(cx + arm * 0.92f, cy + scale * 0.22f), strokeWidth, cap = StrokeCap.Round)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EditorLongPressSelectableChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+        )
+    }
+}
+
 @Composable
 fun AppBrandIconAvatar(
     styleId: String,
     size: Dp,
     cornerDp: Dp,
     modifier: Modifier = Modifier,
-    contentDescription: String = "小本本应用图标"
+    contentDescription: String = "小本本应用图标",
+    colorMode: AppIconColorMode? = null,
+    overridePrimaryColor: Color? = null,
+    overrideContainerColor: Color? = null,
+    overrideOnPrimaryColor: Color? = null,
+    overrideTertiaryColor: Color? = null
 ) {
     val context = LocalContext.current
+    val effectiveColorMode = colorMode ?: LocalFeatureTipHost.current.appearance.appIconColorMode
     val style = AppIconStyle.fromId(styleId)
     val shape = RoundedCornerShape(cornerDp.coerceAtLeast(0.dp))
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val borderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.42f else 0.22f)
+    val themePrimary = overridePrimaryColor ?: MaterialTheme.colorScheme.primary
+    val themeContainer = overrideContainerColor ?: MaterialTheme.colorScheme.primaryContainer
+    val themeOnPrimary = overrideOnPrimaryColor ?: MaterialTheme.colorScheme.onPrimary
+    val themeTertiary = overrideTertiaryColor ?: MaterialTheme.colorScheme.tertiary
 
     Surface(
         shape = shape,
@@ -2009,14 +2115,30 @@ fun AppBrandIconAvatar(
             drawIntoCanvas { composeCanvas ->
                 val native = composeCanvas.nativeCanvas
                 native.save()
-                val rendered = DesktopIconSyncManager.drawAdaptiveIconLayers(
-                    context = context,
-                    style = style,
-                    isDark = isDark,
-                    canvas = native,
-                    widthPx = w,
-                    heightPx = h
-                )
+                val rendered = if (effectiveColorMode == AppIconColorMode.THEME_CUSTOM || overridePrimaryColor != null) {
+                    DesktopIconSyncManager.drawThemedSvgToCanvas(
+                        canvas = native,
+                        widthPx = w,
+                        heightPx = h,
+                        styleId = style.id,
+                        primaryArgb = themePrimary.toArgb(),
+                        primaryContainerArgb = themeContainer.toArgb(),
+                        onPrimaryArgb = themeOnPrimary.toArgb(),
+                        tertiaryArgb = themeTertiary.toArgb(),
+                        cornerRadiusRatio = 0f
+                    )
+                    true
+                } else {
+                    DesktopIconSyncManager.drawAdaptiveIconLayers(
+                        context = context,
+                        style = style,
+                        isDark = isDark,
+                        canvas = native,
+                        widthPx = w,
+                        heightPx = h,
+                        colorMode = effectiveColorMode
+                    )
+                }
                 native.restore()
                 if (!rendered) {
                     drawRect(color = Color(0xFF086350))

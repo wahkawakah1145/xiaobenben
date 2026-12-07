@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,12 +32,37 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.AppearanceSettings
+import com.example.ui.theme.AppHaptics
 
-/**
- * Compact, dismissible contextual feature tip placed directly beside the feature it explains.
- * Dismissal is persisted in [AppearanceSettings.dismissedTipIds] and can be re-enabled or globally
- * disabled from 设置 -> 个性化设置 -> 主页、顶栏与导航.
- */
+data class FeatureTipHostState(
+    val appearance: AppearanceSettings = AppearanceSettings(),
+    val onDismissTip: (String) -> Unit = {}
+)
+
+val LocalFeatureTipHost = compositionLocalOf { FeatureTipHostState() }
+
+@Composable
+fun DismissibleHintBanner(
+    tipId: String,
+    text: String,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    onClick: (() -> Unit)? = null,
+    actionLabel: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val host = LocalFeatureTipHost.current
+    FeatureTipBanner(
+        tipId = tipId,
+        text = text,
+        appearance = host.appearance,
+        onDismiss = host.onDismissTip,
+        accentColor = accentColor,
+        onClick = onClick,
+        actionLabel = actionLabel,
+        modifier = modifier
+    )
+}
+
 @Composable
 fun FeatureTipBanner(
     tipId: String,
@@ -75,7 +101,10 @@ fun FeatureTipBanner(
                         .let { base ->
                             if (onClick != null) {
                                 base
-                                    .clickable(onClick = onClick)
+                                    .clickable {
+                                        AppHaptics.click()
+                                        onClick()
+                                    }
                                     .padding(vertical = 4.dp)
                                     .testTag("action_feature_tip_$tipId")
                             } else {
@@ -115,7 +144,10 @@ fun FeatureTipBanner(
                     }
                 }
                 IconButton(
-                    onClick = { onDismiss(tipId) },
+                    onClick = {
+                        AppHaptics.click()
+                        onDismiss(tipId)
+                    },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("dismiss_feature_tip_$tipId")

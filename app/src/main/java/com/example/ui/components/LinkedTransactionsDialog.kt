@@ -142,13 +142,13 @@ fun LinkedTransactionsDialog(
                     ) {
                         FilterChip(
                             selected = includeChildren,
-                            onClick = { includeChildren = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  includeChildren = true },
                             label = { Text("含子类 (${withChildrenTransactions.size})") },
                             modifier = Modifier.testTag("linked_tx_include_children")
                         )
                         FilterChip(
                             selected = !includeChildren,
-                            onClick = { includeChildren = false },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  includeChildren = false },
                             label = { Text("仅本项 (${exactTransactions.size})") },
                             modifier = Modifier.testTag("linked_tx_exact_only")
                         )
@@ -164,7 +164,7 @@ fun LinkedTransactionsDialog(
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
+                                IconButton(onClick = { com.example.ui.theme.AppHaptics.click();  searchQuery = "" }) {
                                     Icon(Icons.Rounded.Close, contentDescription = "清除搜索", modifier = Modifier.size(18.dp))
                                 }
                             }
@@ -252,7 +252,7 @@ fun LinkedTransactionsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) { Text("关闭") }
         }
     )
 

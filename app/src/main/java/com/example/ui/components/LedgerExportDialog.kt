@@ -242,7 +242,7 @@ fun LedgerExportDialog(
                         ) {
                             RadioButton(
                                 selected = selected,
-                                onClick = { if (!isExporting) selectedFormat = fmt }
+                                onClick = { com.example.ui.theme.AppHaptics.click();  if (!isExporting) selectedFormat = fmt }
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -278,19 +278,14 @@ fun LedgerExportDialog(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Text(
-                                text = when (selectedFormat) {
-                                    LedgerExportFormat.CSV -> "在表格顶部附加收支概况、分类与渠道分布摘要"
-                                    LedgerExportFormat.XLSX -> "额外生成「收支分析」工作表，含统计表与纯文本摘要"
-                                    LedgerExportFormat.JSON -> "附加 analysis 对象与纯文本 plainText 摘要"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.EXPORT_INTRO_HINT,
+                                text = "在表格顶部附加收支概况、分类与渠道分布摘要"
                             )
                         }
                         Switch(
                             checked = includeAnalysis,
-                            onCheckedChange = { if (!isExporting) includeAnalysis = it },
+                            onCheckedChange = { com.example.ui.theme.AppHaptics.toggle();  if (!isExporting) includeAnalysis = it },
                             modifier = Modifier.testTag("export_include_analysis_switch")
                         )
                     }
@@ -325,10 +320,9 @@ fun LedgerExportDialog(
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
-                            Text(
-                                text = "导出的 CSV / XLSX / JSON 文件为明文未加密格式，包含金额、商户、卡尾号、单号与备注等个人财务敏感信息，请妥善保管，切勿随意上传至公开网盘或陌生群聊。如需长期归档，建议优先使用「本地备份」生成加密 ZIP 备份包。",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.92f)
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.EXPORT_PRIVACY_HINT,
+                                text = "导出的 CSV / XLSX / JSON 文件为明文未加密格式，包含金额、商户、卡尾号、单号与备注等个人财务敏感信息，请妥善保管，切勿随意上传至公开网盘或陌生群聊。如需长期归档，建议优先使用「本地备份」生成加密 ZIP 备份包。"
                             )
                         }
                     }
@@ -346,6 +340,7 @@ fun LedgerExportDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     val fileName = LedgerExportManager.suggestedFileName(scopeTitle, selectedFormat)
                     when (selectedFormat) {
                         LedgerExportFormat.CSV -> csvLauncher.launch(fileName)
@@ -370,7 +365,7 @@ fun LedgerExportDialog(
         },
         dismissButton = {
             TextButton(
-                onClick = onDismiss,
+                onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() },
                 enabled = !isExporting,
                 modifier = Modifier.testTag("export_cancel_button")
             ) {

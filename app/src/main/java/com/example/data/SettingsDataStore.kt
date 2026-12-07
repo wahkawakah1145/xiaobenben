@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppIconColorMode
 import com.example.model.AppIconStyle
+import com.example.model.TipRotationMode
 import com.example.model.AppearanceSettings
 import com.example.model.BillFieldCatalog
 import com.example.model.BillFieldConfig
@@ -74,6 +76,7 @@ class SettingsDataStore(private val context: Context) {
         val SHOW_PARSE_BADGE = booleanPreferencesKey("appearance_show_parse_badge")
         val TIP_TAG_TEXT = stringPreferencesKey("appearance_tip_tag_text")
         val CUSTOM_TIPS_RAW = stringPreferencesKey("appearance_custom_tips_raw")
+        val TIP_ROTATION_MODE = stringPreferencesKey("appearance_tip_rotation_mode")
         val TAB_CLICK_ANIMATION = stringPreferencesKey("appearance_tab_click_animation")
         val PREDICTIVE_BACK_ENABLED = booleanPreferencesKey("appearance_predictive_back_enabled")
         val PREDICTIVE_BACK_STYLE = stringPreferencesKey("appearance_predictive_back_style")
@@ -90,6 +93,7 @@ class SettingsDataStore(private val context: Context) {
         val ANALYTICS_PIE_SIZE_DP = intPreferencesKey("appearance_analytics_pie_size_dp")
         val ANALYTICS_PULL_CALENDAR_DISTANCE_DP = intPreferencesKey("appearance_analytics_pull_calendar_distance_dp")
         val APP_ICON_STYLE_ID = stringPreferencesKey("appearance_app_icon_style_id")
+        val APP_ICON_COLOR_MODE = stringPreferencesKey("appearance_app_icon_color_mode")
         val ICON_VISUAL_STYLE = stringPreferencesKey("appearance_icon_visual_style")
         val OLED_PURE_BLACK = booleanPreferencesKey("appearance_oled_pure_black")
         val SHOW_BOOKS_TAB = booleanPreferencesKey("appearance_show_books_tab")
@@ -244,6 +248,7 @@ class SettingsDataStore(private val context: Context) {
             showParseBadge = prefs[Keys.SHOW_PARSE_BADGE] ?: true,
             tipTagText = if (storedTag == "金钱真相") "" else storedTag,
             customTipsRaw = prefs[Keys.CUSTOM_TIPS_RAW] ?: "",
+            tipRotationMode = TipRotationMode.fromRaw(prefs[Keys.TIP_ROTATION_MODE]),
             tabClickAnimation = TabClickAnimationStyle.fromRaw(prefs[Keys.TAB_CLICK_ANIMATION]),
             predictiveBackEnabled = prefs[Keys.PREDICTIVE_BACK_ENABLED] ?: true,
             predictiveBackStyle = PredictiveBackStyle.fromRaw(prefs[Keys.PREDICTIVE_BACK_STYLE]),
@@ -260,6 +265,7 @@ class SettingsDataStore(private val context: Context) {
             analyticsPieSizeDp = (prefs[Keys.ANALYTICS_PIE_SIZE_DP] ?: 220).coerceIn(140, 300),
             analyticsPullCalendarDistanceDp = (prefs[Keys.ANALYTICS_PULL_CALENDAR_DISTANCE_DP] ?: 260).coerceIn(80, 560),
             appIconStyleId = AppIconStyle.fromId(prefs[Keys.APP_ICON_STYLE_ID]).id,
+            appIconColorMode = AppIconColorMode.fromId(prefs[Keys.APP_ICON_COLOR_MODE]),
             iconVisualStyle = IconVisualStyle.fromRaw(prefs[Keys.ICON_VISUAL_STYLE]),
             oledPureBlack = prefs[Keys.OLED_PURE_BLACK] ?: false,
             showBooksTab = prefs[Keys.SHOW_BOOKS_TAB] ?: true,
@@ -458,6 +464,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SHOW_PARSE_BADGE] = settings.showParseBadge
             prefs[Keys.TIP_TAG_TEXT] = settings.tipTagText.trim().take(16)
             prefs[Keys.CUSTOM_TIPS_RAW] = settings.customTipsRaw
+            prefs[Keys.TIP_ROTATION_MODE] = settings.tipRotationMode.name
             prefs[Keys.TAB_CLICK_ANIMATION] = settings.tabClickAnimation.name
             prefs[Keys.PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
             prefs[Keys.PREDICTIVE_BACK_STYLE] = settings.predictiveBackStyle.name
@@ -474,6 +481,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.ANALYTICS_PIE_SIZE_DP] = settings.analyticsPieSizeDp.coerceIn(140, 300)
             prefs[Keys.ANALYTICS_PULL_CALENDAR_DISTANCE_DP] = settings.analyticsPullCalendarDistanceDp.coerceIn(80, 560)
             prefs[Keys.APP_ICON_STYLE_ID] = AppIconStyle.fromId(settings.appIconStyleId).id
+            prefs[Keys.APP_ICON_COLOR_MODE] = settings.appIconColorMode.id
             prefs[Keys.ICON_VISUAL_STYLE] = settings.iconVisualStyle.name
             prefs[Keys.OLED_PURE_BLACK] = settings.oledPureBlack
             prefs[Keys.SHOW_BOOKS_TAB] = settings.showBooksTab

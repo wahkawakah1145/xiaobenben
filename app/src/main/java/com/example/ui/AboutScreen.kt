@@ -206,10 +206,10 @@ fun AboutScreen(
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
-                                    text = settingsHighlightedText(
-                                        "监听 GitHub Release 最新版本 · 仅支持手动检查与手动更新",
-                                        ROUTE_SETTINGS_ABOUT
-                                    ),
+                                    text = settingsHighlightedcom.example.ui.components.DismissibleHintBanner(
+                                    text = settingsHighlighted    tipId = com.example.model.FeatureTipsCatalog.ABOUT_PROJECT_HINT,
+                                    text = settingsHighlighted    text = "监听 GitHub Release 最新版本 · 仅支持手动检查与手动更新"
+                                    text = settingsHighlighted),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -228,7 +228,7 @@ fun AboutScreen(
                                 GitHubUpdateMirror.entries.forEach { mirror ->
                                     FilterChip(
                                         selected = selectedMirror == mirror,
-                                        onClick = { onSelectMirror(mirror) },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  onSelectMirror(mirror) },
                                         label = { Text(mirror.label) },
                                         modifier = Modifier.testTag("about_mirror_${mirror.name}")
                                     )
@@ -244,6 +244,7 @@ fun AboutScreen(
                         Button(
                             enabled = !checkingUpdate,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 checkingUpdate = true
                                 updateStatusText = null
                                 updateStatusIsError = false
@@ -344,10 +345,9 @@ fun AboutScreen(
                             )
                             Column {
                                 Text("作者与相关链接", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = "开发者：wahkawakah1145 · 点击下方卡片框可直接通过浏览器跳转",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.ABOUT_PROJECT_HINT,
+                                    text = "开发者：wahkawakah1145 · 点击下方卡片框可直接通过浏览器跳转"
                                 )
                             }
                         }
@@ -381,16 +381,9 @@ fun AboutScreen(
                         .padding(top = 6.dp, bottom = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "基于 MIT License 开源 · 点击查看开源协议",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showLicenseDialog = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                            .testTag("about_license_footer_text")
+                    com.example.ui.components.DismissibleHintBanner(
+                        tipId = com.example.model.FeatureTipsCatalog.ABOUT_PROJECT_HINT,
+                        text = "基于 MIT License 开源 · 点击查看开源协议"
                     )
                 }
             }
@@ -445,12 +438,13 @@ fun AboutScreen(
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { latestReleaseDialog = null }) {
+                    TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  latestReleaseDialog = null }) {
                         Text("暂不更新")
                     }
                     if (!info.apkDownloadUrl.isNullOrBlank()) {
                         OutlinedButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 val url = info.apkDownloadUrl
                                 latestReleaseDialog = null
                                 openUrlInBrowser(context, url, onShowMessage)
@@ -465,6 +459,7 @@ fun AboutScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val url = info.htmlUrl
                         latestReleaseDialog = null
                         openUrlInBrowser(context, url, onShowMessage)
@@ -488,7 +483,7 @@ fun AboutScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showLicenseDialog = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showLicenseDialog = false }) {
                     Text("关闭")
                 }
             }

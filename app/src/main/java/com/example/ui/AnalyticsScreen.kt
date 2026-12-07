@@ -475,6 +475,7 @@ fun AnalyticsScreen(
                         FilterChip(
                             selected = activeBook == null,
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 onSelectBookId(null)
                                 selectedCategoryFilter = null
                                 selectedChannelFilter = null
@@ -487,6 +488,7 @@ fun AnalyticsScreen(
                             FilterChip(
                                 selected = isSelected,
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     onSelectBookId(if (isSelected) null else book.id)
                                     selectedCategoryFilter = null
                                     selectedChannelFilter = null
@@ -523,6 +525,7 @@ fun AnalyticsScreen(
                                 SegmentedButton(
                                     selected = selectedGranularity == granularity,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         selectedGranularity = granularity
                                         selectedCategoryFilter = null
                                         selectedChannelFilter = null
@@ -547,6 +550,7 @@ fun AnalyticsScreen(
                         ) {
                             IconButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     selectedCategoryFilter = null
                                     selectedChannelFilter = null
                                     expandAllCategoryLegends = false
@@ -577,6 +581,7 @@ fun AnalyticsScreen(
                                 ) {
                                     AssistChip(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             selectedCategoryFilter = null
                                             selectedChannelFilter = null
                                             expandAllCategoryLegends = false
@@ -587,7 +592,7 @@ fun AnalyticsScreen(
                                         modifier = Modifier.testTag("analytics_today_chip")
                                     )
                                     AssistChip(
-                                        onClick = { onCalendarFullScreenChange(true) },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  onCalendarFullScreenChange(true) },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = AppIcons.CalendarMonth,
@@ -603,6 +608,7 @@ fun AnalyticsScreen(
 
                             IconButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     selectedCategoryFilter = null
                                     selectedChannelFilter = null
                                     expandAllCategoryLegends = false
@@ -915,14 +921,9 @@ fun AnalyticsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("渠道分布", style = MaterialTheme.typography.titleMedium)
                                 if (appearance.isFeatureTipVisible(FeatureTipsCatalog.ANALYTICS_CALENDAR_LEGEND)) {
-                                    Text(
-                                        text = if (hasCompositeChannels) {
-                                            "组合支付已按「&」等符号拆分分别统计 · 点击图例筛选明细"
-                                        } else {
-                                            "点击图例或渠道行可筛选条目"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    com.example.ui.components.DismissibleHintBanner(
+                                        tipId = com.example.model.FeatureTipsCatalog.ANALYTICS_MULTI_CHANNEL_HINT,
+                                        text = "组合支付已按「&」等符号拆分分别统计 · 点击图例筛选明细"
                                     )
                                 }
                             }
@@ -1916,7 +1917,7 @@ private fun CollapsedLegendsControlBar(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isExpandedAll && collapsedCount > 0) {
                     TextButton(
-                        onClick = onExpandAll,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onExpandAll() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.testTag(expandTestTag)
                     ) {
@@ -1924,7 +1925,7 @@ private fun CollapsedLegendsControlBar(
                     }
                 } else {
                     TextButton(
-                        onClick = onCollapseOthers,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onCollapseOthers() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.testTag(collapseTestTag)
                     ) {
@@ -1932,7 +1933,7 @@ private fun CollapsedLegendsControlBar(
                     }
                 }
                 TextButton(
-                    onClick = onResetFilter,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onResetFilter() },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     modifier = Modifier.testTag(resetTestTag)
                 ) {
@@ -2050,7 +2051,7 @@ private fun FilteredTransactionsPanel(
                     }
                 }
                 TextButton(
-                    onClick = onClearFilter,
+                    onClick = { com.example.ui.theme.AppHaptics.click(); onClearFilter() },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(14.dp))

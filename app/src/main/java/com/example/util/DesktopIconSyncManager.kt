@@ -26,6 +26,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.IconCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.model.AppIconColorMode
 import com.example.model.AppIconStyle
 import kotlin.math.roundToInt
 
@@ -42,6 +43,11 @@ object DesktopIconSyncManager {
     private const val ALIAS_CYBER = "com.example.LauncherCyber"
     private const val ALIAS_VINTAGE = "com.example.LauncherVintage"
     private const val ALIAS_MONET = "com.example.LauncherMonet"
+    private const val ALIAS_EMERALD_MONET = "com.example.LauncherEmeraldMonet"
+    private const val ALIAS_MINIMAL_MONET = "com.example.LauncherMinimalMonet"
+    private const val ALIAS_INK_MONET = "com.example.LauncherInkMonet"
+    private const val ALIAS_CYBER_MONET = "com.example.LauncherCyberMonet"
+    private const val ALIAS_VINTAGE_MONET = "com.example.LauncherVintageMonet"
 
     private const val MIUI_OP_INSTALL_SHORTCUT = 10017
 
@@ -51,7 +57,12 @@ object DesktopIconSyncManager {
         ALIAS_INK,
         ALIAS_CYBER,
         ALIAS_VINTAGE,
-        ALIAS_MONET
+        ALIAS_MONET,
+        ALIAS_EMERALD_MONET,
+        ALIAS_MINIMAL_MONET,
+        ALIAS_INK_MONET,
+        ALIAS_CYBER_MONET,
+        ALIAS_VINTAGE_MONET
     )
 
     data class AdaptiveIconResources(
@@ -59,31 +70,28 @@ object DesktopIconSyncManager {
         @DrawableRes val foregroundRes: Int
     )
 
-    fun adaptiveIconResourcesFor(style: AppIconStyle): AdaptiveIconResources = when (style) {
-        AppIconStyle.EMERALD -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_background,
-            foregroundRes = R.drawable.ic_launcher_foreground
-        )
-        AppIconStyle.MINIMAL -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_bg_minimal,
-            foregroundRes = R.drawable.ic_launcher_fg_minimal
-        )
-        AppIconStyle.INK -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_bg_ink,
-            foregroundRes = R.drawable.ic_launcher_fg_ink
-        )
-        AppIconStyle.CYBER -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_bg_cyber,
-            foregroundRes = R.drawable.ic_launcher_fg_cyber
-        )
-        AppIconStyle.VINTAGE -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_bg_vintage,
-            foregroundRes = R.drawable.ic_launcher_fg_vintage
-        )
-        AppIconStyle.MONET_ADAPTIVE -> AdaptiveIconResources(
-            backgroundRes = R.drawable.ic_launcher_bg_monet,
-            foregroundRes = R.drawable.ic_launcher_fg_monet
-        )
+    fun adaptiveIconResourcesFor(
+        style: AppIconStyle,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
+    ): AdaptiveIconResources {
+        if (colorMode == AppIconColorMode.MONET) {
+            return when (style) {
+                AppIconStyle.EMERALD -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_emerald_monet)
+                AppIconStyle.MINIMAL -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_minimal_monet)
+                AppIconStyle.INK -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_ink_monet)
+                AppIconStyle.CYBER -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_cyber_monet)
+                AppIconStyle.VINTAGE -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_vintage_monet)
+                AppIconStyle.MONET_ADAPTIVE -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_monet)
+            }
+        }
+        return when (style) {
+            AppIconStyle.EMERALD -> AdaptiveIconResources(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)
+            AppIconStyle.MINIMAL -> AdaptiveIconResources(R.drawable.ic_launcher_bg_minimal, R.drawable.ic_launcher_fg_minimal)
+            AppIconStyle.INK -> AdaptiveIconResources(R.drawable.ic_launcher_bg_ink, R.drawable.ic_launcher_fg_ink)
+            AppIconStyle.CYBER -> AdaptiveIconResources(R.drawable.ic_launcher_bg_cyber, R.drawable.ic_launcher_fg_cyber)
+            AppIconStyle.VINTAGE -> AdaptiveIconResources(R.drawable.ic_launcher_bg_vintage, R.drawable.ic_launcher_fg_vintage)
+            AppIconStyle.MONET_ADAPTIVE -> AdaptiveIconResources(R.drawable.ic_launcher_bg_monet, R.drawable.ic_launcher_fg_monet)
+        }
     }
 
     /**
@@ -112,11 +120,12 @@ object DesktopIconSyncManager {
         isDark: Boolean,
         canvas: Canvas,
         widthPx: Float,
-        heightPx: Float
+        heightPx: Float,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
     ): Boolean {
         if (widthPx <= 0f || heightPx <= 0f) return false
         val themedCtx = createThemedIconContext(context, isDark)
-        val resIds = adaptiveIconResourcesFor(style)
+        val resIds = adaptiveIconResourcesFor(style, colorMode)
         val bgDrawable = runCatching { ContextCompat.getDrawable(themedCtx, resIds.backgroundRes)?.mutate() }.getOrNull()
         val fgDrawable = runCatching { ContextCompat.getDrawable(themedCtx, resIds.foregroundRes)?.mutate() }.getOrNull()
         if (bgDrawable == null && fgDrawable == null) return false
@@ -146,7 +155,8 @@ object DesktopIconSyncManager {
         styleId: String,
         isDark: Boolean,
         sizePx: Int = 192,
-        cornerRadiusRatio: Float = 0.24f
+        cornerRadiusRatio: Float = 0.24f,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
     ): Bitmap {
         val targetSize = sizePx.coerceIn(64, 512)
         val bitmap = Bitmap.createBitmap(targetSize, targetSize, Bitmap.Config.ARGB_8888)
@@ -164,7 +174,8 @@ object DesktopIconSyncManager {
             isDark = isDark,
             canvas = canvas,
             widthPx = w,
-            heightPx = w
+            heightPx = w,
+            colorMode = colorMode
         )
         canvas.restore()
         if (!drawn) {
@@ -180,24 +191,37 @@ object DesktopIconSyncManager {
         return bitmap
     }
 
-    fun aliasClassNameFor(style: AppIconStyle): String = when (style) {
-        AppIconStyle.EMERALD -> ALIAS_EMERALD
-        AppIconStyle.MINIMAL -> ALIAS_MINIMAL
-        AppIconStyle.INK -> ALIAS_INK
-        AppIconStyle.CYBER -> ALIAS_CYBER
-        AppIconStyle.VINTAGE -> ALIAS_VINTAGE
-        AppIconStyle.MONET_ADAPTIVE -> ALIAS_MONET
+    fun aliasClassNameFor(
+        style: AppIconStyle,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
+    ): String {
+        val useMonetAlias = colorMode == AppIconColorMode.MONET || colorMode == AppIconColorMode.THEME_CUSTOM
+        if (useMonetAlias) {
+            return when (style) {
+                AppIconStyle.EMERALD -> ALIAS_EMERALD_MONET
+                AppIconStyle.MINIMAL -> ALIAS_MINIMAL_MONET
+                AppIconStyle.INK -> ALIAS_INK_MONET
+                AppIconStyle.CYBER -> ALIAS_CYBER_MONET
+                AppIconStyle.VINTAGE -> ALIAS_VINTAGE_MONET
+                AppIconStyle.MONET_ADAPTIVE -> ALIAS_MONET
+            }
+        }
+        return when (style) {
+            AppIconStyle.EMERALD -> ALIAS_EMERALD
+            AppIconStyle.MINIMAL -> ALIAS_MINIMAL
+            AppIconStyle.INK -> ALIAS_INK
+            AppIconStyle.CYBER -> ALIAS_CYBER
+            AppIconStyle.VINTAGE -> ALIAS_VINTAGE
+            AppIconStyle.MONET_ADAPTIVE -> ALIAS_MONET
+        }
     }
 
-    /**
-     * Switches the enabled launcher <activity-alias>.
-     * Caller should confirm with the user before calling this and [restartApp].
-     */
     fun applyLauncherIconAlias(
         context: Context,
-        style: AppIconStyle
+        style: AppIconStyle,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
     ): Boolean {
-        val targetAlias = aliasClassNameFor(style)
+        val targetAlias = aliasClassNameFor(style, colorMode)
         val pm = context.packageManager
         val pkg = context.packageName
         return runCatching {
@@ -300,17 +324,18 @@ object DesktopIconSyncManager {
     /**
      * Renders the unified minimalist SVG/vector icon geometry tinted with active Monet or custom colors.
      */
-    fun renderThemedSvgBitmap(
+    fun drawThemedSvgToCanvas(
+        canvas: Canvas,
+        widthPx: Float,
+        heightPx: Float,
         styleId: String,
         primaryArgb: Int,
         primaryContainerArgb: Int,
         onPrimaryArgb: Int,
         tertiaryArgb: Int,
-        sizePx: Int = 192
-    ): Bitmap {
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val w = sizePx.toFloat()
+        cornerRadiusRatio: Float = 0.24f
+    ) {
+        val w = minOf(widthPx, heightPx)
         val style = AppIconStyle.fromId(styleId)
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.FILL }
@@ -320,8 +345,8 @@ object DesktopIconSyncManager {
             this.strokeJoin = Paint.Join.ROUND
         }
 
-        val radius = w * 0.24f
-        val bgRect = RectF(0f, 0f, w, w)
+        val radius = w * cornerRadiusRatio.coerceIn(0f, 0.5f)
+        val bgRect = RectF(0f, 0f, widthPx, heightPx)
 
         fun drawYen(cx: Float, cy: Float, scale: Float, color: Int, strokeW: Float) {
             strokePaint.color = color
@@ -418,6 +443,28 @@ object DesktopIconSyncManager {
                 canvas.drawCircle(w * 0.63f, w * 0.50f, w * 0.055f, fillPaint)
             }
         }
+    }
+
+    fun renderThemedSvgBitmap(
+        styleId: String,
+        primaryArgb: Int,
+        primaryContainerArgb: Int,
+        onPrimaryArgb: Int,
+        tertiaryArgb: Int,
+        sizePx: Int = 192
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        drawThemedSvgToCanvas(
+            canvas = canvas,
+            widthPx = sizePx.toFloat(),
+            heightPx = sizePx.toFloat(),
+            styleId = styleId,
+            primaryArgb = primaryArgb,
+            primaryContainerArgb = primaryContainerArgb,
+            onPrimaryArgb = onPrimaryArgb,
+            tertiaryArgb = tertiaryArgb
+        )
         return bitmap
     }
 
@@ -505,7 +552,8 @@ object DesktopIconSyncManager {
         customImageBitmap: Bitmap? = null,
         shortcutIdSuffix: String? = null,
         useAdaptiveResource: Boolean = false,
-        isDarkTheme: Boolean = false
+        isDarkTheme: Boolean = false,
+        colorMode: AppIconColorMode = AppIconColorMode.CLASSIC
     ): Pair<Boolean, String> {
         val label = customName.trim().ifBlank { "小本本" }
         val style = AppIconStyle.fromId(styleId)
@@ -515,7 +563,8 @@ object DesktopIconSyncManager {
                     context = context,
                     styleId = style.id,
                     isDark = isDarkTheme,
-                    sizePx = 192
+                    sizePx = 192,
+                    colorMode = colorMode
                 )
             } else {
                 renderThemedSvgBitmap(

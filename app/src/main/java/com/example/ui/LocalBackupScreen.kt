@@ -218,7 +218,7 @@ fun LocalBackupScreen(
                             ) {
                                 Button(
                                     enabled = !isWorking,
-                                    onClick = { showExportPasswordDialog = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showExportPasswordDialog = true },
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
@@ -232,6 +232,7 @@ fun LocalBackupScreen(
                                 OutlinedButton(
                                     enabled = !isWorking,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         restoreLauncher.launch(
                                             arrayOf(
                                                 "application/zip",
@@ -330,10 +331,10 @@ fun LocalBackupScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = settingsHighlightedText(
-                                "支持导出全部账单或指定账本为 CSV、Excel XLSX 表格或 JSON 文件，可选附带完整收支分析文本。",
-                                ROUTE_SETTINGS_LOCAL_BACKUP
-                            ),
+                            text = settingsHighlightedcom.example.ui.components.DismissibleHintBanner(
+                            text = settingsHighlighted    tipId = com.example.model.FeatureTipsCatalog.EXPORT_INTRO_HINT,
+                            text = settingsHighlighted    text = "支持导出全部账单或指定账本为 CSV、Excel XLSX 表格或 JSON 文件，可选附带完整收支分析文本。"
+                            text = settingsHighlighted),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -344,13 +345,13 @@ fun LocalBackupScreen(
                             ) {
                                 FilterChip(
                                     selected = selectedExportBookId == null,
-                                    onClick = { selectedExportBookId = null },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  selectedExportBookId = null },
                                     label = { Text("全部账单") }
                                 )
                                 books.forEach { book ->
                                     FilterChip(
                                         selected = selectedExportBookId == book.id,
-                                        onClick = { selectedExportBookId = book.id },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  selectedExportBookId = book.id },
                                         label = { Text(book.name) }
                                     )
                                 }
@@ -358,7 +359,7 @@ fun LocalBackupScreen(
                         }
                         Button(
                             enabled = allTransactions.isNotEmpty(),
-                            onClick = { showFileExportDialog = true },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  showFileExportDialog = true },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -401,15 +402,15 @@ fun LocalBackupScreen(
                                     )
                                     Text("定期备份通知", style = MaterialTheme.typography.titleMedium)
                                 }
-                                Text(
-                                    text = "到达设定周期后发送横幅与响铃震动通知（默认高优先级）",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.LOCAL_BACKUP_REMINDER_HINT,
+                                    text = "到达设定周期后发送横幅与响铃震动通知（默认高优先级）"
                                 )
                             }
                             Switch(
                                 checked = settings.backupReminderEnabled,
                                 onCheckedChange = { enabled ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasPostNotifPermission) {
                                         notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     }
@@ -425,7 +426,7 @@ fun LocalBackupScreen(
 
                         if (!hasPostNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             OutlinedButton(
-                                onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("授予通知权限以接收备份通知")
@@ -447,6 +448,7 @@ fun LocalBackupScreen(
                                 FilterChip(
                                     selected = settings.backupReminderIntervalHours == hours,
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.updateBackupReminder(
                                             context = context,
                                             enabled = settings.backupReminderEnabled,
@@ -479,17 +481,18 @@ fun LocalBackupScreen(
 
                             FilterChip(
                                 selected = !useHoursUnit,
-                                onClick = { useHoursUnit = false },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  useHoursUnit = false },
                                 label = { Text("天") }
                             )
                             FilterChip(
                                 selected = useHoursUnit,
-                                onClick = { useHoursUnit = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  useHoursUnit = true },
                                 label = { Text("小时") }
                             )
 
                             Button(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val raw = customIntervalInput.toIntOrNull()
                                     if (raw == null || raw <= 0) {
                                         onShowMessage("请输入大于 0 的整数间隔")
@@ -512,6 +515,7 @@ fun LocalBackupScreen(
 
                         OutlinedButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasPostNotifPermission) {
                                     notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else {
@@ -565,10 +569,9 @@ fun LocalBackupScreen(
             title = { Text("加密备份设置") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "备份文件将默认使用 AES-256-GCM 加密并封装为 ZIP 压缩包。你也可以额外设置自定义密码加强保护（留空则使用应用内置加密，换机仍可直接恢复）。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    com.example.ui.components.DismissibleHintBanner(
+                        tipId = com.example.model.FeatureTipsCatalog.LOCAL_BACKUP_REMINDER_HINT,
+                        text = "备份文件将默认使用 AES-256-GCM 加密并封装为 ZIP 压缩包。你也可以额外设置自定义密码加强保护（留空则使用应用内置加密，换机仍可直接恢复）。"
                     )
                     OutlinedTextField(
                         value = customPwd,
@@ -598,11 +601,12 @@ fun LocalBackupScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showExportPasswordDialog = false }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showExportPasswordDialog = false }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         if (customPwd.isNotEmpty() && customPwd != confirmPwd) {
                             errorMsg = "两次输入的密码不一致"
                             return@Button
@@ -646,7 +650,7 @@ fun LocalBackupScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.clearLocalBackupActionState() }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.clearLocalBackupActionState() }) {
                     Text("取消")
                 }
             },
@@ -654,6 +658,7 @@ fun LocalBackupScreen(
                 Button(
                     enabled = restorePwd.isNotEmpty(),
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.restoreLocalBackup(
                             context = context,
                             uri = passwordPromptState.uri,

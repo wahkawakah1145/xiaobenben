@@ -157,10 +157,9 @@ fun BillToolsMenuScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
-                            Text(
-                                text = "支持 XLSX / CSV / JSON 账单文件与复制文本，可选规则匹配或 AI 理解",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.MANUAL_IMPORT_FORMAT,
+                                text = "支持 XLSX / CSV / JSON 账单文件与复制文本，可选规则匹配或 AI 理解"
                             )
                         }
                         Icon(
@@ -393,6 +392,7 @@ fun BookkeepingBehaviorScreen(
                             )
                             Button(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val yuan = budgetInput.trim().toDoubleOrNull()
                                     if (yuan == null || yuan < 0.0 || yuan > 10_000_000.0) {
                                         onShowMessage("请输入 0 至 10,000,000 之间的有效预算金额")
@@ -486,7 +486,7 @@ fun StorageOptimizationScreen(
                                 }
                             OutlinedButton(
                                 enabled = !optimizing,
-                                onClick = { viewModel.refreshStorageFootprint(context) },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.refreshStorageFootprint(context) },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -545,15 +545,14 @@ fun StorageOptimizationScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("体积与空间优化", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = "已启用 SQLite 增量空间回收与 WAL 归档收缩；手动执行 VACUUM 可立即整理空闲页并清空应用临时缓存。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.example.ui.components.DismissibleHintBanner(
+                            tipId = com.example.model.FeatureTipsCatalog.STORAGE_MAINTENANCE_HINT,
+                            text = "已启用 SQLite 增量空间回收与 WAL 归档收缩；手动执行 VACUUM 可立即整理空闲页并清空应用临时缓存。"
                         )
 
                         Button(
                             enabled = !optimizing,
-                            onClick = { viewModel.optimizeStorage(context, pruneRawLogsOlderThanDays = null) },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.optimizeStorage(context, pruneRawLogsOlderThanDays = null) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -576,7 +575,7 @@ fun StorageOptimizationScreen(
 
                         OutlinedButton(
                             enabled = !optimizing,
-                            onClick = { viewModel.optimizeStorage(context, pruneRawLogsOlderThanDays = 30) },
+                            onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.optimizeStorage(context, pruneRawLogsOlderThanDays = 30) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .minimumInteractiveComponentSize()
@@ -590,11 +589,9 @@ fun StorageOptimizationScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "仅清理冗长历史通知原文与过期询问，金额、商户、分类与时间均完整保留。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(12.dp)
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.STORAGE_MAINTENANCE_HINT,
+                                text = "仅清理冗长历史通知原文与过期询问，金额、商户、分类与时间均完整保留。"
                             )
                         }
                     }

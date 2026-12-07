@@ -339,7 +339,7 @@ fun AnalyticsCalendarSection(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilledTonalButton(
-                        onClick = { showTrendChartDialog = true },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  showTrendChartDialog = true },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier.testTag("calendar_trend_chart_button")
                     ) {
@@ -352,7 +352,7 @@ fun AnalyticsCalendarSection(
                         Text("趋势图", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
-                        onClick = { zoomOut() },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  zoomOut() },
                         enabled = granularity != AnalyticsGranularity.YEAR,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier.testTag("calendar_zoom_out_button")
@@ -360,7 +360,7 @@ fun AnalyticsCalendarSection(
                         Text("缩小", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
-                        onClick = { zoomIn() },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  zoomIn() },
                         enabled = granularity != AnalyticsGranularity.DAY,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier.testTag("calendar_zoom_in_button")
@@ -403,7 +403,7 @@ fun AnalyticsCalendarSection(
                 AnalyticsGranularity.entries.forEach { g ->
                     FilterChip(
                         selected = granularity == g,
-                        onClick = { onGranularityAndAnchorChange(g, anchorMillis) },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  onGranularityAndAnchorChange(g, anchorMillis) },
                         label = {
                             Text(
                                 text = labels[g] ?: g.label,
@@ -426,6 +426,7 @@ fun AnalyticsCalendarSection(
             ) {
                 IconButton(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         lastSwipeDirection = -1
                         onGranularityAndAnchorChange(
                             granularity,
@@ -445,6 +446,7 @@ fun AnalyticsCalendarSection(
                 )
                 IconButton(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         lastSwipeDirection = +1
                         onGranularityAndAnchorChange(
                             granularity,
@@ -1076,7 +1078,7 @@ fun AnalyticsCalendarSection(
                     Spacer(modifier = Modifier.width(1.dp))
                 }
                 TextButton(
-                    onClick = { onGranularityAndAnchorChange(granularity, System.currentTimeMillis()) }
+                    onClick = { com.example.ui.theme.AppHaptics.click();  onGranularityAndAnchorChange(granularity, System.currentTimeMillis()) }
                 ) {
                     Text("定位到今天")
                 }

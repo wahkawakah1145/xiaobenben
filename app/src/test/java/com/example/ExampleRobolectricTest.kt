@@ -3804,6 +3804,97 @@ class ExampleRobolectricTest {
       hiddenAll.isFeatureTipVisible(com.example.model.FeatureTipsCatalog.AI_SCHEMA_CONFIG_HINT)
     )
   }
+
+    @Test
+    fun `tips rotation supports sequential and random modes and easter egg requires rapid 7 taps`() = kotlinx.coroutines.runBlocking {
+        assertEquals(1, com.example.parser.FinanceHumorTips.nextTipIndex(0, 5, com.example.model.TipRotationMode.SEQUENTIAL))
+        assertEquals(0, com.example.parser.FinanceHumorTips.nextTipIndex(4, 5, com.example.model.TipRotationMode.SEQUENTIAL))
+        val rng = kotlin.random.Random(42)
+        repeat(20) {
+            val next = com.example.parser.FinanceHumorTips.nextTipIndex(2, 5, com.example.model.TipRotationMode.RANDOM, rng)
+            org.junit.Assert.assertTrue(next in 0..4 && next != 2)
+        }
+        var slowState = com.example.parser.RapidTapState()
+        for (i in 0 until 7) {
+            slowState = com.example.parser.FinanceHumorTips.registerRapidTap(slowState, 10_000L + i * 1000L)
+            org.junit.Assert.assertFalse(slowState.triggered)
+        }
+        var rapidState = com.example.parser.RapidTapState()
+        for (i in 0 until 6) {
+            rapidState = com.example.parser.FinanceHumorTips.registerRapidTap(rapidState, 50_000L + i * 180L)
+            org.junit.Assert.assertFalse(rapidState.triggered)
+        }
+        rapidState = com.example.parser.FinanceHumorTips.registerRapidTap(rapidState, 50_000L + 6 * 180L)
+        org.junit.Assert.assertTrue(rapidState.triggered)
+
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = com.example.data.SettingsDataStore(ctx)
+        store.saveAppearanceSettings(
+            com.example.model.AppearanceSettings(
+                tipRotationMode = com.example.model.TipRotationMode.RANDOM,
+                appIconColorMode = com.example.model.AppIconColorMode.MONET
+            )
+        )
+        val loaded = store.appearanceSettingsFlow.first()
+        assertEquals(com.example.model.TipRotationMode.RANDOM, loaded.tipRotationMode)
+        assertEquals(com.example.model.AppIconColorMode.MONET, loaded.appIconColorMode)
+    }
+
+    @Test
+    fun `trend chart exposes only renamed line(area) and bar styles plus ALL range and minute precision`() {
+        val styles = com.example.ui.components.TrendChartStyle.entries
+        assertEquals(2, styles.size)
+        assertEquals("折线图", com.example.ui.components.TrendChartStyle.AREA.label)
+        assertEquals("柱状图", com.example.ui.components.TrendChartStyle.BAR.label)
+
+        val cal1 = java.util.Calendar.getInstance().apply { set(2025, java.util.Calendar.MARCH, 10, 9, 15, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val cal2 = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.DECEMBER, 7, 14, 32, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val txs = listOf(
+            com.example.model.LedgerTransaction(
+                merchant = "早餐店",
+                amountCents = 1500L,
+                txType = com.example.model.TransactionType.EXPENSE,
+                category = "餐饮美食",
+                channel = "微信支付",
+                occurredAtMillis = cal1.timeInMillis
+            ),
+            com.example.model.LedgerTransaction(
+                merchant = "咖啡馆",
+                amountCents = 2800L,
+                txType = com.example.model.TransactionType.EXPENSE,
+                category = "餐饮美食",
+                channel = "支付宝",
+                occurredAtMillis = cal2.timeInMillis
+            )
+        )
+        val (allTitle, allMinutePoints) = com.example.ui.components.SpendingTrendCalculator.buildSeries(
+            transactions = txs,
+            timeRange = com.example.ui.components.TrendTimeRange.ALL,
+            precision = com.example.ui.components.TrendPointPrecision.MINUTE
+        )
+        org.junit.Assert.assertTrue(allTitle.contains("全部时间"))
+        org.junit.Assert.assertTrue(allTitle.contains("按分"))
+        assertEquals(2, allMinutePoints.size)
+        assertEquals(1500L, allMinutePoints[0].expenseCents)
+        assertEquals(2800L, allMinutePoints[1].expenseCents)
+    }
+
+    @Test
+    fun `all 6 desktop icon styles support monet aliases and new feature tips are cataloged`() {
+        com.example.model.AppIconStyle.entries.forEach { style ->
+            val classicAlias = com.example.util.DesktopIconSyncManager.aliasClassNameFor(style, com.example.model.AppIconColorMode.CLASSIC)
+            val monetAlias = com.example.util.DesktopIconSyncManager.aliasClassNameFor(style, com.example.model.AppIconColorMode.MONET)
+            org.junit.Assert.assertTrue(classicAlias.startsWith("com.example.Launcher"))
+            org.junit.Assert.assertTrue(monetAlias.contains("Monet"))
+            val monetRes = com.example.util.DesktopIconSyncManager.adaptiveIconResourcesFor(style, com.example.model.AppIconColorMode.MONET)
+            assertEquals(com.example.R.drawable.ic_launcher_bg_monet, monetRes.backgroundRes)
+        }
+        val tipIds = com.example.model.FeatureTipsCatalog.allTips.map { it.id }.toSet()
+        org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.TREND_CHART_SCRUB in tipIds)
+        org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.EDITOR_LONG_PRESS_MULTISELECT in tipIds)
+        org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.ICON_STYLE_ADAPTIVE_HINT in tipIds)
+        org.junit.Assert.assertTrue(com.example.model.FeatureTipsCatalog.APPEARANCE_OPTION_HINTS in tipIds)
+    }
 }
 
 

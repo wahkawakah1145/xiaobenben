@@ -185,10 +185,9 @@ fun MonitoredAppsScreen(
             title = { Text("手动添加应用包名") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "若系统限制读取部分应用列表，可直接输入应用包名（如 com.tencent.mm 或银行 App 包名）加入监听。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    com.example.ui.components.DismissibleHintBanner(
+                        tipId = com.example.model.FeatureTipsCatalog.MONITORED_APPS_EXTRA_HINT,
+                        text = "若系统限制读取部分应用列表，可直接输入应用包名（如 com.tencent.mm 或银行 App 包名）加入监听。"
                     )
                     OutlinedTextField(
                         value = manualPackageInput,
@@ -205,6 +204,7 @@ fun MonitoredAppsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         val pkg = manualPackageInput.trim()
                         if (pkg.length < 3 || !pkg.contains('.')) {
                             onShowMessage("请输入合法的应用包名（包含点号，如 com.example.app）")
@@ -222,7 +222,7 @@ fun MonitoredAppsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddPackageDialog = false }) {
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showAddPackageDialog = false }) {
                     Text("取消")
                 }
             }
@@ -285,15 +285,15 @@ fun MonitoredAppsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
-                                Text(
-                                    text = "关闭后将严格仅监听已勾选应用的通知，进一步减少无关解析",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                com.example.ui.components.DismissibleHintBanner(
+                                    tipId = com.example.model.FeatureTipsCatalog.MONITORED_APPS_EXTRA_HINT,
+                                    text = "关闭后将严格仅监听已勾选应用的通知，进一步减少无关解析"
                                 )
                             }
                             Switch(
                                 checked = settings.allowOtherFinancialAppsFallback,
                                 onCheckedChange = { checked ->
+                                    com.example.ui.theme.AppHaptics.toggle()
                                     viewModel.saveSettings(settings.copy(allowOtherFinancialAppsFallback = checked))
                                 },
                                 modifier = Modifier.testTag("monitored_apps_fallback_switch")
@@ -310,6 +310,7 @@ fun MonitoredAppsScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
+                                    com.example.ui.theme.AppHaptics.click()
                                     val recommended = installedApps
                                         .filter { it.isRecommendedFinancial || it.isSmsApp }
                                         .map { it.packageName }
@@ -328,7 +329,7 @@ fun MonitoredAppsScreen(
                                 Text("一键勾选金融/短信")
                             }
                             OutlinedButton(
-                                onClick = { showAddPackageDialog = true },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showAddPackageDialog = true },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .testTag("monitored_apps_add_pkg_button")
@@ -340,6 +341,7 @@ fun MonitoredAppsScreen(
                             if (settings.monitoredAppsCustomized) {
                                 TextButton(
                                     onClick = {
+                                        com.example.ui.theme.AppHaptics.click()
                                         viewModel.saveSettings(
                                             settings.copy(
                                                 monitoredAppsCustomized = false,
@@ -365,7 +367,7 @@ fun MonitoredAppsScreen(
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
+                                    IconButton(onClick = { com.example.ui.theme.AppHaptics.click();  searchQuery = "" }) {
                                         Icon(Icons.Rounded.Close, contentDescription = "清空搜索")
                                     }
                                 }
@@ -391,7 +393,7 @@ fun MonitoredAppsScreen(
                                 }
                                 FilterChip(
                                     selected = selectedFilter == filter,
-                                    onClick = { selectedFilter = filter },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  selectedFilter = filter },
                                     label = { Text(label) },
                                     modifier = Modifier.testTag("monitored_apps_filter_${filter.name.lowercase()}")
                                 )

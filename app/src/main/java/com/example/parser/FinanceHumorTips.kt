@@ -1,5 +1,15 @@
 package com.example.parser
 
+import com.example.model.TipRotationMode
+import kotlin.random.Random
+
+data class RapidTapState(
+    val count: Int = 0,
+    val firstTapMillis: Long = 0L,
+    val lastTapMillis: Long = 0L,
+    val triggered: Boolean = false
+)
+
 object FinanceHumorTips {
     val tips: List<String> = listOf(
         "复利是世界第八大奇迹——前提是你不是在还信用卡最低还款。",
@@ -58,5 +68,54 @@ object FinanceHumorTips {
         if (active.isEmpty()) return ""
         val safeIdx = ((index % active.size) + active.size) % active.size
         return active[safeIdx]
+    }
+
+    fun initialTipIndex(
+        totalCount: Int,
+        mode: TipRotationMode,
+        random: Random = Random.Default
+    ): Int {
+        if (totalCount <= 1) return 0
+        return when (mode) {
+            TipRotationMode.SEQUENTIAL -> 0
+            TipRotationMode.RANDOM -> random.nextInt(totalCount)
+        }
+    }
+
+    fun nextTipIndex(
+        currentIndex: Int,
+        totalCount: Int,
+        mode: TipRotationMode,
+        random: Random = Random.Default
+    ): Int {
+        if (totalCount <= 1) return 0
+        val safeCur = ((currentIndex % totalCount) + totalCount) % totalCount
+        return when (mode) {
+            TipRotationMode.SEQUENTIAL -> (safeCur + 1) % totalCount
+            TipRotationMode.RANDOM -> {
+                val pick = random.nextInt(totalCount - 1)
+                if (pick >= safeCur) pick + 1 else pick
+            }
+        }
+    }
+
+    fun registerRapidTap(
+        previous: RapidTapState,
+        nowMillis: Long,
+        targetCount: Int = 7,
+        maxGapMillis: Long = 450L,
+        maxBurstMillis: Long = 2500L
+    ): RapidTapState {
+        val continuesBurst = previous.count > 0 &&
+            nowMillis >= previous.lastTapMillis &&
+            (nowMillis - previous.lastTapMillis) <= maxGapMillis &&
+            (nowMillis - previous.firstTapMillis) <= maxBurstMillis
+        val nextCount = if (continuesBurst) previous.count + 1 else 1
+        val nextFirst = if (continuesBurst) previous.firstTapMillis else nowMillis
+        return if (nextCount >= targetCount) {
+            RapidTapState(count = 0, firstTapMillis = 0L, lastTapMillis = nowMillis, triggered = true)
+        } else {
+            RapidTapState(count = nextCount, firstTapMillis = nextFirst, lastTapMillis = nowMillis, triggered = false)
+        }
     }
 }

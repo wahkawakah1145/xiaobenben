@@ -570,7 +570,7 @@ fun LedgerBooksScreen(
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { editingBook = openBook },
+                                                onClick = { com.example.ui.theme.AppHaptics.click();  editingBook = openBook },
                                                 modifier = Modifier.testTag("detail_edit_book_${openBook.id}")
                                             ) {
                                                 Icon(Icons.Rounded.Edit, contentDescription = "编辑账本", modifier = Modifier.size(18.dp))
@@ -641,6 +641,7 @@ fun LedgerBooksScreen(
                                             OutlinedButton(
                                                 enabled = bookTxList.isNotEmpty(),
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     val target = if (hasAnyDetailFilter) filteredBookTxs else bookTxList
                                                     val report = viewModel.buildQuickSelectionReport(
                                                         transactions = target,
@@ -658,6 +659,7 @@ fun LedgerBooksScreen(
                                             OutlinedButton(
                                                 enabled = bookTxList.isNotEmpty(),
                                                 onClick = {
+                                                    com.example.ui.theme.AppHaptics.click()
                                                     val target = if (hasAnyDetailFilter) filteredBookTxs else bookTxList
                                                     exportBookPayload = Triple(
                                                         "账本「${openBook.name}」",
@@ -675,7 +677,7 @@ fun LedgerBooksScreen(
                                                 Text("导出", maxLines = 1)
                                             }
                                             FilledTonalButton(
-                                                onClick = { onAnalyzeBook(openBook.id) },
+                                                onClick = { com.example.ui.theme.AppHaptics.click();  onAnalyzeBook(openBook.id) },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                                 modifier = Modifier
                                                     .weight(1.1f)
@@ -728,7 +730,7 @@ fun LedgerBooksScreen(
                                                 trailingIcon = {
                                                     if (detailSearchQuery.isNotEmpty()) {
                                                         IconButton(
-                                                            onClick = { detailSearchQuery = "" },
+                                                            onClick = { com.example.ui.theme.AppHaptics.click();  detailSearchQuery = "" },
                                                             modifier = Modifier.testTag("book_detail_search_clear")
                                                         ) {
                                                             Icon(Icons.Rounded.Close, contentDescription = "清空搜索")
@@ -751,7 +753,7 @@ fun LedgerBooksScreen(
                                             ) {
                                                 FilterChip(
                                                     selected = detailShowAdvancedFilters || detailActiveRangeFilterCount > 0,
-                                                    onClick = { detailShowAdvancedFilters = !detailShowAdvancedFilters },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  detailShowAdvancedFilters = !detailShowAdvancedFilters },
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = AppIcons.Tune,
@@ -769,7 +771,7 @@ fun LedgerBooksScreen(
                                                 detailFilterOptions.forEach { option ->
                                                     FilterChip(
                                                         selected = detailSelectedFilter == option,
-                                                        onClick = { detailSelectedFilter = option },
+                                                        onClick = { com.example.ui.theme.AppHaptics.click();  detailSelectedFilter = option },
                                                         label = { Text(option) },
                                                         modifier = Modifier.testTag("book_detail_filter_$option")
                                                     )
@@ -847,6 +849,7 @@ fun LedgerBooksScreen(
                                                         if (filteredBookTxs.isNotEmpty()) {
                                                             TextButton(
                                                                 onClick = {
+                                                                    com.example.ui.theme.AppHaptics.click()
                                                                     val report = viewModel.buildQuickSelectionReport(
                                                                         transactions = filteredBookTxs,
                                                                         scopeTitle = "账本「${openBook.name}」筛选结果 (${filteredBookTxs.size} 笔)"
@@ -860,6 +863,7 @@ fun LedgerBooksScreen(
                                                             }
                                                             TextButton(
                                                                 onClick = {
+                                                                    com.example.ui.theme.AppHaptics.click()
                                                                     exportBookPayload = Triple(
                                                                         "账本「${openBook.name}」筛选结果",
                                                                         filteredBookTxs,
@@ -874,6 +878,7 @@ fun LedgerBooksScreen(
                                                         }
                                                         TextButton(
                                                             onClick = {
+                                                                com.example.ui.theme.AppHaptics.click()
                                                                 detailSearchQuery = ""
                                                                 detailSelectedFilter = "全部"
                                                                 detailTimeDimension = HomeStatsDimension.ALL_TIME
@@ -1074,7 +1079,7 @@ fun LedgerBooksScreen(
                                             )
                                             if (!isDetailSelectionMode) {
                                                 IconButton(
-                                                    onClick = { viewModel.removeTransactionsFromBook(listOf(tx.id), openBook.id) },
+                                                    onClick = { com.example.ui.theme.AppHaptics.click();  viewModel.removeTransactionsFromBook(listOf(tx.id), openBook.id) },
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
                                                         .testTag("remove_tx_from_book_${tx.id}")
@@ -1178,6 +1183,7 @@ fun LedgerBooksScreen(
                                 confirmButton = {
                                     TextButton(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val picked = datePickerState.selectedDateMillis
                                             if (picked != null) {
                                                 val formatted = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(picked))
@@ -1195,7 +1201,7 @@ fun LedgerBooksScreen(
                                     }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { detailPickingDateTarget = null }) { Text("取消") }
+                                    TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  detailPickingDateTarget = null }) { Text("取消") }
                                 }
                             ) {
                                 DatePicker(state = datePickerState)
@@ -1251,11 +1257,12 @@ fun LedgerBooksScreen(
                                 title = { Text("删除选中的 $count 笔账单？") },
                                 text = { Text("将从全部账单及所属账本中删除这 $count 笔记录，删除后可点击底部「撤回」恢复。") },
                                 dismissButton = {
-                                    TextButton(onClick = { showDetailBatchDeleteConfirm = false }) { Text("取消") }
+                                    TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  showDetailBatchDeleteConfirm = false }) { Text("取消") }
                                 },
                                 confirmButton = {
                                     Button(
                                         onClick = {
+                                            com.example.ui.theme.AppHaptics.click()
                                             val ids = detailSelectedIds
                                             showDetailBatchDeleteConfirm = false
                                             detailSelectedIds = emptySet()
@@ -1314,7 +1321,7 @@ fun LedgerBooksScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
-                                    onClick = { showCreateBookDialog = true },
+                                    onClick = { com.example.ui.theme.AppHaptics.click();  showCreateBookDialog = true },
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .testTag("create_book_button")
@@ -1367,7 +1374,7 @@ fun LedgerBooksScreen(
                                         )
                                     }
                                     OutlinedButton(
-                                        onClick = { showCreateBookDialog = true },
+                                        onClick = { com.example.ui.theme.AppHaptics.click();  showCreateBookDialog = true },
                                         modifier = Modifier.testTag("books_empty_create_button")
                                     ) {
                                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1453,13 +1460,13 @@ fun LedgerBooksScreen(
                                             )
                                         }
                                         IconButton(
-                                            onClick = { editingBook = book },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  editingBook = book },
                                             modifier = Modifier.testTag("edit_book_${book.id}")
                                         ) {
                                             Icon(Icons.Rounded.Edit, contentDescription = "编辑账本", modifier = Modifier.size(18.dp))
                                         }
                                         IconButton(
-                                            onClick = { deletingBook = book },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  deletingBook = book },
                                             modifier = Modifier.testTag("delete_book_${book.id}")
                                         ) {
                                             Icon(
@@ -1535,6 +1542,7 @@ fun LedgerBooksScreen(
                                         OutlinedButton(
                                             enabled = bookTxList.isNotEmpty(),
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 val report = viewModel.buildQuickSelectionReport(
                                                     transactions = bookTxList,
                                                     scopeTitle = "账本「${book.name}」统计摘要"
@@ -1551,6 +1559,7 @@ fun LedgerBooksScreen(
                                         OutlinedButton(
                                             enabled = bookTxList.isNotEmpty(),
                                             onClick = {
+                                                com.example.ui.theme.AppHaptics.click()
                                                 exportBookPayload = Triple(
                                                     "账本「${book.name}」",
                                                     bookTxList,
@@ -1567,7 +1576,7 @@ fun LedgerBooksScreen(
                                             Text("导出", maxLines = 1)
                                         }
                                         FilledTonalButton(
-                                            onClick = { onAnalyzeBook(book.id) },
+                                            onClick = { com.example.ui.theme.AppHaptics.click();  onAnalyzeBook(book.id) },
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                             modifier = Modifier
                                                 .weight(1.05f)
@@ -1624,11 +1633,12 @@ fun LedgerBooksScreen(
             title = { Text("删除账本「${target.name}」") },
             text = { Text("仅删除此账本分组与关联关系，原本的账单记录不会被删除。") },
             dismissButton = {
-                TextButton(onClick = { deletingBook = null }) { Text("取消") }
+                TextButton(onClick = { com.example.ui.theme.AppHaptics.click();  deletingBook = null }) { Text("取消") }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        com.example.ui.theme.AppHaptics.click()
                         viewModel.deleteBook(target.id)
                         deletingBook = null
                     },
@@ -1826,11 +1836,12 @@ fun BookEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) { Text("取消") }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    com.example.ui.theme.AppHaptics.click()
                     if (name.trim().isEmpty()) {
                         errorText = "请输入账本名称"
                         return@Button
@@ -1866,10 +1877,9 @@ fun AddToBooksMultiSelectDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titleText ?: "加入账本（已选 $selectedTxCount 笔）")
-                Text(
-                    text = "可多选目标账本，支持单笔账单归属多个账本",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                com.example.ui.components.DismissibleHintBanner(
+                    tipId = com.example.model.FeatureTipsCatalog.BOOKS_USAGE_HINT,
+                    text = "可多选目标账本，支持单笔账单归属多个账本"
                 )
             }
         },
@@ -1896,6 +1906,7 @@ fun AddToBooksMultiSelectDialog(
                         val allSelected = checkedBookIds.containsAll(allIds)
                         TextButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 checkedBookIds = if (allSelected) emptySet() else allIds
                             },
                             modifier = Modifier.testTag("add_to_book_select_all_button")
@@ -1904,6 +1915,7 @@ fun AddToBooksMultiSelectDialog(
                         }
                         TextButton(
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 checkedBookIds = (allIds - checkedBookIds).toSet()
                             },
                             modifier = Modifier.testTag("add_to_book_invert_button")
@@ -1940,6 +1952,7 @@ fun AddToBooksMultiSelectDialog(
                                 Checkbox(
                                     checked = checked,
                                     onCheckedChange = {
+                                        com.example.ui.theme.AppHaptics.toggle()
                                         checkedBookIds = if (checked) checkedBookIds - book.id else checkedBookIds + book.id
                                     }
                                 )
@@ -1970,7 +1983,7 @@ fun AddToBooksMultiSelectDialog(
 
                 if (!showQuickCreate && books.isNotEmpty()) {
                     TextButton(
-                        onClick = { showQuickCreate = true },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  showQuickCreate = true },
                         modifier = Modifier.testTag("add_to_book_quick_create_toggle")
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1995,6 +2008,7 @@ fun AddToBooksMultiSelectDialog(
                         FilledTonalButton(
                             enabled = newBookName.trim().isNotEmpty(),
                             onClick = {
+                                com.example.ui.theme.AppHaptics.click()
                                 val target = newBookName.trim()
                                 newBookName = ""
                                 onCreateBookQuick(target) { created ->
@@ -2011,12 +2025,12 @@ fun AddToBooksMultiSelectDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() }) { Text("取消") }
         },
         confirmButton = {
             Button(
                 enabled = allowEmptySelection || checkedBookIds.isNotEmpty(),
-                onClick = { onConfirm(checkedBookIds) },
+                onClick = { com.example.ui.theme.AppHaptics.click();  onConfirm(checkedBookIds) },
                 modifier = Modifier.testTag("add_to_book_confirm_button")
             ) {
                 Text(confirmButtonLabel?.invoke(checkedBookIds.size) ?: "加入 (${checkedBookIds.size})")
@@ -2109,7 +2123,7 @@ fun QuickAnalysisTextDialog(
                                 }
                             }
                             IconButton(
-                                onClick = onDismiss,
+                                onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() },
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Icon(
@@ -2316,14 +2330,12 @@ fun QuickAnalysisTextDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "复制后仍为纯文本摘要，便于直接粘贴分享",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
+                            com.example.ui.components.DismissibleHintBanner(
+                                tipId = com.example.model.FeatureTipsCatalog.BOOKS_USAGE_HINT,
+                                text = "复制后仍为纯文本摘要，便于直接粘贴分享"
                             )
                             TextButton(
-                                onClick = { showPlainTextPreview = !showPlainTextPreview },
+                                onClick = { com.example.ui.theme.AppHaptics.click();  showPlainTextPreview = !showPlainTextPreview },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.testTag("quick_analysis_toggle_plaintext")
                             ) {
@@ -2365,6 +2377,7 @@ fun QuickAnalysisTextDialog(
                 ) {
                     FilledTonalButton(
                         onClick = {
+                            com.example.ui.theme.AppHaptics.click()
                             clipboard.setText(AnnotatedString(copyPlainText))
                             copied = true
                         },
@@ -2382,7 +2395,7 @@ fun QuickAnalysisTextDialog(
                         Text(if (copied) "已复制纯文本" else "复制纯文本")
                     }
                     Button(
-                        onClick = onDismiss,
+                        onClick = { com.example.ui.theme.AppHaptics.click(); onDismiss() },
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("quick_analysis_close_button")

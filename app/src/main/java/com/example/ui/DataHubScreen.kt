@@ -58,7 +58,7 @@ fun DataHubScreen(
                 DataHubTab.entries.forEachIndexed { index, tab ->
                     SegmentedButton(
                         selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
+                        onClick = { com.example.ui.theme.AppHaptics.click();  selectedTab = tab },
                         shape = SegmentedButtonDefaults.itemShape(
                             index = index,
                             count = DataHubTab.entries.size
